@@ -7,7 +7,7 @@
  *   pnpm test:supabase:phase5:local
  */
 import { spawnSync } from 'node:child_process';
-import { promises as fs } from 'node:fs';
+import { promises as fs, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 
@@ -52,16 +52,14 @@ function psql(sql: string, db = DB) {
   ]);
 }
 
+// SQL files are piped on stdin: under `sudo -u postgres` (CI) the postgres
+// user cannot read files inside the runner's home directory.
 function psqlFile(file: string, db = DB) {
-  return run(PSQL_CMD, [
-    ...PSQL_PREFIX,
-    '-v',
-    'ON_ERROR_STOP=1',
-    '-d',
-    db,
-    '-f',
-    file,
-  ]);
+  return run(
+    PSQL_CMD,
+    [...PSQL_PREFIX, '-v', 'ON_ERROR_STOP=1', '-d', db],
+    readFileSync(file, 'utf8'),
+  );
 }
 
 async function main() {
@@ -241,15 +239,7 @@ alter table public.media_gallery_events force row level security;
   ];
   const passes: string[] = [];
   for (const testFile of testFiles) {
-    const out = run(PSQL_CMD, [
-      ...PSQL_PREFIX,
-      '-v',
-      'ON_ERROR_STOP=1',
-      '-d',
-      DB,
-      '-f',
-      testFile,
-    ]);
+    const out = psqlFile(testFile);
     const found = [...out.matchAll(/NOTICE:\s+PASS:\s+(\S+)/g)].map(
       (m) => m[1]!,
     );
