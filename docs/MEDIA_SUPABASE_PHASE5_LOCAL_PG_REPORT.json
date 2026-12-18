@@ -1,9 +1,9 @@
 {
   "kind": "local_postgres_rbac",
   "liveSupabaseClaimed": false,
-  "database": "media_phase5_bb65f6",
-  "startedAt": "2026-07-26T11:18:56.518Z",
-  "finishedAt": "2026-07-26T11:18:57.494Z",
+  "database": "media_phase5_9b26b0",
+  "startedAt": "2026-12-18T15:18:08.600Z",
+  "finishedAt": "2026-12-18T15:18:09.315Z",
   "migrationsApplied": [
     "supabase/migrations/20260724190000_media_phase5_schema.sql",
     "supabase/migrations/20260724190001_media_phase5_rls.sql",
@@ -19,7 +19,11 @@
     "supabase/migrations/20260726020002_media_phase7_gallery_authority.sql",
     "supabase/migrations/20260726020003_media_phase7_gallery_rpcs.sql",
     "supabase/migrations/20260726020004_media_phase7_gallery_corrections.sql",
-    "supabase/migrations/20260726120000_media_phase7_gallery_durable_storage.sql"
+    "supabase/migrations/20260726120000_media_phase7_gallery_durable_storage.sql",
+    "supabase/migrations/20260729030000_media_phase2a_inventory_reviews.sql",
+    "supabase/migrations/20260729143000_media_phase2a_lint_unused_vars.sql",
+    "supabase/migrations/20261218120000_media_authz_service_context_fix.sql",
+    "supabase/migrations/20261218120100_media_publication_approve_lock.sql"
   ],
   "passes": [
     "anon_no_assets",
@@ -58,7 +62,26 @@
     "phase7_find_asset_by_checksum",
     "phase7_register_rejects_unknown_bucket",
     "phase7_register_requires_workspace_scoped_key",
-    "all_phase7_gallery_rls_assertions"
+    "all_phase7_gallery_rls_assertions",
+    "rls_enabled",
+    "no_delete_policy",
+    "anon_denied",
+    "unauthenticated_staff_select_denied",
+    "viewer_select_no_write",
+    "reviewer_editor_admin_owner_write",
+    "upsert_asset_id",
+    "updated_at_trigger",
+    "all_phase2a_inventory_reviews_rls_assertions",
+    "phase0_superuser_maintenance_is_service",
+    "phase0_anon_or_authenticated_claim_not_service",
+    "phase0_jwt_claims_json_handled",
+    "phase0_editor_register_asset_no_impersonation",
+    "phase0_editor_register_derivative_no_impersonation",
+    "phase0_viewer_register_asset_denied",
+    "phase0_editor_direct_asset_insert_denied",
+    "phase0_cross_workspace_external_id_refused",
+    "phase0_non_postgres_session_not_service",
+    "all_phase0_authz_fix_assertions"
   ],
   "ok": true,
   "notes": [

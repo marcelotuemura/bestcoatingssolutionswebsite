@@ -8,6 +8,14 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
+// Local runs without sudo (e.g. macOS Homebrew Postgres): LOCAL_PG_DIRECT=1
+// connects as the `postgres` superuser over TCP instead of `sudo -u postgres`.
+const PSQL_DIRECT = process.env.LOCAL_PG_DIRECT === '1';
+const PSQL_CMD = PSQL_DIRECT ? 'psql' : 'sudo';
+const PSQL_PREFIX = PSQL_DIRECT
+  ? ['-h', process.env.PGHOST?.trim() || '127.0.0.1', '-U', 'postgres']
+  : ['-u', 'postgres', 'psql'];
+
 const ROOT = process.cwd();
 const DB = process.env.MEDIA_PUBLICATION_E2E_DB?.trim() || `media_pub_e2e`;
 
@@ -26,10 +34,8 @@ function run(cmd: string, args: string[], input?: string) {
 }
 
 function psql(sql: string, db = DB) {
-  return run('sudo', [
-    '-u',
-    'postgres',
-    'psql',
+  return run(PSQL_CMD, [
+    ...PSQL_PREFIX,
     '-v',
     'ON_ERROR_STOP=1',
     '-d',
@@ -47,8 +53,8 @@ function psql(sql: string, db = DB) {
 function psqlFile(file: string) {
   const sql = readFileSync(file, 'utf8');
   return run(
-    'sudo',
-    ['-u', 'postgres', 'psql', '-v', 'ON_ERROR_STOP=1', '-d', DB],
+    PSQL_CMD,
+    [...PSQL_PREFIX, '-v', 'ON_ERROR_STOP=1', '-d', DB],
     sql,
   );
 }
@@ -97,10 +103,12 @@ const migrations = [
   'supabase/migrations/20260726120000_media_phase7_gallery_durable_storage.sql',
   'supabase/migrations/20260729030000_media_phase2a_inventory_reviews.sql',
   'supabase/migrations/20260729143000_media_phase2a_lint_unused_vars.sql',
+  'supabase/migrations/20261218120000_media_authz_service_context_fix.sql',
+  'supabase/migrations/20261218120100_media_publication_approve_lock.sql',
 ];
 
-run('sudo', ['-u', 'postgres', 'psql', '-c', `drop database if exists ${DB}`]);
-run('sudo', ['-u', 'postgres', 'psql', '-c', `create database ${DB}`]);
+run(PSQL_CMD, [...PSQL_PREFIX, '-c', `drop database if exists ${DB}`]);
+run(PSQL_CMD, [...PSQL_PREFIX, '-c', `create database ${DB}`]);
 psql(bootstrap);
 for (const rel of migrations) {
   psqlFile(path.join(ROOT, rel));
