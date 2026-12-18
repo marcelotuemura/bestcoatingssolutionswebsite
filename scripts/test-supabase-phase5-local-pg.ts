@@ -155,7 +155,9 @@ alter table storage.objects enable row level security;
     'supabase/migrations/20260726020004_media_phase7_gallery_corrections.sql',
     'supabase/migrations/20260726120000_media_phase7_gallery_durable_storage.sql',
     'supabase/migrations/20260729030000_media_phase2a_inventory_reviews.sql',
+    'supabase/migrations/20260729143000_media_phase2a_lint_unused_vars.sql',
     'supabase/migrations/20261218120000_media_authz_service_context_fix.sql',
+    'supabase/migrations/20261218120100_media_publication_approve_lock.sql',
   ];
 
   for (const rel of migrations) {

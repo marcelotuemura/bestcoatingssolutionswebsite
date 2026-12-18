@@ -1,9 +1,9 @@
 {
   "kind": "local_postgres_rbac",
   "liveSupabaseClaimed": false,
-  "database": "media_phase5_b8c79e",
-  "startedAt": "2026-12-18T15:12:58.463Z",
-  "finishedAt": "2026-12-18T15:12:59.127Z",
+  "database": "media_phase5_9b26b0",
+  "startedAt": "2026-12-18T15:18:08.600Z",
+  "finishedAt": "2026-12-18T15:18:09.315Z",
   "migrationsApplied": [
     "supabase/migrations/20260724190000_media_phase5_schema.sql",
     "supabase/migrations/20260724190001_media_phase5_rls.sql",
@@ -21,7 +21,9 @@
     "supabase/migrations/20260726020004_media_phase7_gallery_corrections.sql",
     "supabase/migrations/20260726120000_media_phase7_gallery_durable_storage.sql",
     "supabase/migrations/20260729030000_media_phase2a_inventory_reviews.sql",
-    "supabase/migrations/20261218120000_media_authz_service_context_fix.sql"
+    "supabase/migrations/20260729143000_media_phase2a_lint_unused_vars.sql",
+    "supabase/migrations/20261218120000_media_authz_service_context_fix.sql",
+    "supabase/migrations/20261218120100_media_publication_approve_lock.sql"
   ],
   "passes": [
     "anon_no_assets",
