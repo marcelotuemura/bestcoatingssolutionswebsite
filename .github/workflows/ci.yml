@@ -3,8 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
+  # All PRs, so stacked PRs (based on feature branches) also get CI.
   pull_request:
-    branches: [main]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -70,6 +70,9 @@ jobs:
           sudo apt-get install -y postgresql postgresql-contrib
           sudo service postgresql start
           sudo -u postgres psql -c 'SELECT version();'
+
+      - name: Database access-rule tests (local Postgres)
+        run: pnpm run test:supabase:phase5:local
 
       - name: Install Playwright browsers
         run: pnpm exec playwright install --with-deps chromium

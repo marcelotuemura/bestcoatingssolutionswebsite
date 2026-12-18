@@ -103,6 +103,12 @@ export async function withPublicationActor<T>(
   const client = await getPublicationPool().connect();
   try {
     await client.query('begin');
+    // Provisioning the actor's mirror rows is a trusted server-side step, so
+    // it runs explicitly as service context (the actor itself may not write
+    // media_users / media_user_roles). Everything after runs as the actor.
+    await client.query(
+      `select set_config('request.jwt.claim.role', 'service_role', true)`,
+    );
     const uid = await ensurePublicationActor(client, actor);
     await client.query(`select set_config('request.jwt.claim.sub', $1, true)`, [
       uid,
@@ -110,6 +116,12 @@ export async function withPublicationActor<T>(
     await client.query(
       `select set_config('request.jwt.claim.role', 'authenticated', true)`,
     );
+    // Drop to the `authenticated` database role for the rest of this
+    // transaction so RLS policies and table grants apply exactly as they do
+    // for Supabase API clients. The pool connects as a privileged user
+    // (postgres / BYPASSRLS); without this, RLS would be skipped entirely and
+    // only the SECURITY DEFINER RPC checks would protect data.
+    await client.query('set local role authenticated');
     const result = await fn(client, uid);
     await client.query('commit');
     return result;
