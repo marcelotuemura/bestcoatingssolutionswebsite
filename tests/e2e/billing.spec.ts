@@ -1,0 +1,283 @@
+import { readdir, readFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+
+/*
+ * Phase 1 billing — full flow with the local Stripe stand-in (no keys needed):
+ * customer → boat → estimate (50% deposit) → email (test mode) → customer pays
+ * deposit (3% surcharge) → estimate accepted + work order → invoice crediting
+ * the deposit → email → customer pays balance → paid → refund → PDF.
+ */
+
+const ACCESS_SECRET =
+  process.env.MEDIA_INTELLIGENCE_ACCESS_SECRET ??
+  'e2e-media-access-secret-32ch!!';
+const PORT = Number(process.env.PORT ?? 3000);
+const OUTBOX =
+  process.env.BILLING_EMAIL_OUTBOX_DIR ??
+  path.join(os.tmpdir(), `bcs-billing-outbox-e2e-${PORT}`);
+
+test.describe.configure({ mode: 'serial' });
+
+async function login(page: Page) {
+  await page.goto('/media/login');
+  await page.getByTestId('media-access-secret').fill(ACCESS_SECRET);
+  await page.getByTestId('media-login-submit').click();
+  await expect(page.getByTestId('media-dashboard-stats')).toBeVisible({
+    timeout: 15_000,
+  });
+}
+
+type OutboxMail = {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+  attachments: { filename: string; bytes: number }[];
+};
+
+async function findMail(to: string, subjectStart: string): Promise<OutboxMail> {
+  for (let i = 0; i < 20; i++) {
+    const files = await readdir(OUTBOX).catch(() => [] as string[]);
+    const mails: OutboxMail[] = [];
+    for (const f of files.filter((x) => x.endsWith('.json'))) {
+      mails.push(
+        JSON.parse(await readFile(path.join(OUTBOX, f), 'utf8')) as OutboxMail,
+      );
+    }
+    const hit = mails
+      .filter((m) => m.to === to && m.subject.startsWith(subjectStart))
+      .pop();
+    if (hit) return hit;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(
+    `No test-mode email to ${to} with subject "${subjectStart}" in ${OUTBOX}`,
+  );
+}
+
+function linkAfter(text: string, label: string): string {
+  const line = text.split('\n').find((l) => l.startsWith(label));
+  if (!line) throw new Error(`No "${label}" line in email:\n${text}`);
+  return line.slice(label.length).trim();
+}
+
+async function addCustomer(page: Page, name: string, email: string) {
+  await page.goto('/media/billing/customers');
+  await page.locator('#display_name').fill(name);
+  await page.locator('#email').fill(email);
+  await page.locator('#phone').fill('954-555-0142');
+  await page.getByRole('button', { name: 'Add customer' }).click();
+  await expect(page.getByRole('heading', { name })).toBeVisible();
+  return page.url().split('/').pop()!.split('?')[0]!;
+}
+
+async function draftEstimate(
+  page: Page,
+  customerId: string,
+  title: string,
+  boat?: string,
+) {
+  await page.goto(`/media/billing/estimates/new?customer=${customerId}`);
+  const editor = page.getByTestId('estimate-editor');
+  if (boat) {
+    const value = await editor
+      .locator('#craft option', { hasText: boat })
+      .getAttribute('value');
+    await editor.locator('#craft').selectOption(value!);
+  }
+  await editor.locator('#title').fill(title);
+  await editor.getByLabel('Line 1 description').fill('Ceramic coating kit');
+  await editor.getByLabel('Line 1 type').selectOption('materials');
+  await editor.getByLabel('Line 1 quantity').fill('2');
+  await editor.getByLabel('Line 1 price').fill('50');
+  await editor.getByRole('button', { name: '+ Add line' }).click();
+  await editor
+    .getByLabel('Line 2 description')
+    .fill('Compound, polish and apply coating');
+  await editor.getByLabel('Line 2 quantity').fill('4');
+  await editor.getByLabel('Line 2 unit').fill('hr');
+  await editor.getByLabel('Line 2 price').fill('50');
+  await editor.getByLabel('Line 2 taxable').uncheck();
+  // 2×50 taxable + 4×50 labor (not taxed) + 7% tax on 100 = 307.00
+  await expect(editor.getByTestId('editor-total')).toHaveText('$307.00');
+  // Deposit popup defaults to 50%
+  await expect(editor.locator('#deposit')).toHaveValue('50');
+  await expect(editor.getByTestId('editor-deposit')).toHaveText('$153.50');
+  await editor.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page).toHaveURL(/\/media\/billing\/estimates\/[0-9a-f-]{36}/);
+  return page.url().split('/').pop()!.split('?')[0]!;
+}
+
+test('billing: estimate → deposit by card → work order → invoice → paid → refund', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const stamp = Date.now();
+  const email = `jane.harbor.${stamp}@example.test`;
+  await login(page);
+
+  const customerId = await addCustomer(page, `Jane Harbor ${stamp}`, email);
+  // Boat on file
+  await page.getByText('Add a boat or aircraft').click();
+  await page.locator('#craft-name').fill('Blue Heron');
+  await page.locator('#make').fill('Sea Ray');
+  await page.locator('#model').fill('Sundancer 320');
+  await page.locator('#year').fill('2019');
+  await page.locator('#length_ft').fill('32');
+  await page.locator('#location').fill('Bahia Mar, slip 14');
+  await page.getByRole('button', { name: 'Save boat / aircraft' }).click();
+  await expect(page.getByText('Blue Heron')).toBeVisible();
+
+  const estimateId = await draftEstimate(
+    page,
+    customerId,
+    'Hull compound, polish and ceramic coat',
+    'Blue Heron',
+  );
+
+  // Deposit popup: 0 / 25 / 35 / 50 / 100 % or fixed
+  await expect(page.locator('#deposit option')).toHaveText([
+    'No deposit',
+    '25%',
+    '35%',
+    '50%',
+    '100%',
+    'Fixed amount…',
+  ]);
+
+  // Send (owner) — email stays in test mode
+  await page.getByTestId('send-estimate').click();
+  await expect(page.getByTestId('flash-ok')).toContainText('test mode');
+  await expect(page.getByTestId('status').first()).toHaveText('sent');
+
+  const estMail = await findMail(email, 'Estimate EST-');
+  expect(estMail.attachments[0]?.filename).toMatch(/^EST-\d+\.pdf$/);
+  expect(estMail.attachments[0]!.bytes).toBeGreaterThan(2000);
+  expect(estMail.html).toContain('Review and accept estimate');
+  const payDepositUrl = linkAfter(estMail.text, 'Pay deposit now:');
+  const estimateViewUrl = linkAfter(estMail.text, 'Review and accept:');
+
+  // Customer page shows Accept + Pay deposit with the surcharge line
+  await page.goto(estimateViewUrl);
+  await expect(page.getByTestId('customer-actions')).toContainText(
+    'Card surcharge (3%)',
+  );
+  await expect(page.getByTestId('pay-deposit')).toHaveText(
+    'Pay $158.11 deposit',
+  );
+
+  // Pay the deposit (local Stripe stand-in)
+  await page.goto(payDepositUrl);
+  await expect(page.getByTestId('fake-checkout')).toBeVisible();
+  await expect(page.getByTestId('fake-amount')).toHaveText('$153.50');
+  await expect(page.getByTestId('fake-surcharge')).toHaveText('$4.61');
+  await expect(page.getByTestId('fake-total')).toHaveText('$158.11');
+  await page.getByTestId('fake-pay').click();
+  await expect(page.getByTestId('customer-paid')).toBeVisible();
+  // Paying the deposit counted as accepting
+  await expect(page.getByTestId('accepted-line')).toContainText(
+    'deposit paid online',
+  );
+  await findMail(email, 'Payment received — deposit');
+
+  // Staff: estimate accepted, work order created
+  await page.goto(`/media/billing/estimates/${estimateId}`);
+  await expect(page.getByTestId('status').first()).toHaveText('accepted');
+  await expect(page.getByTestId('payments-table')).toContainText(
+    'Card (Stripe)',
+  );
+  await page.getByTestId('work-order-link').click();
+  await expect(
+    page.getByRole('heading', { name: /Work order WO-\d+/ }),
+  ).toBeVisible();
+
+  // Invoice from the work order, deposit credited
+  await page.getByTestId('create-invoice').click();
+  await expect(page.getByTestId('flash-ok')).toContainText(
+    'Deposits are credited',
+  );
+  const invoiceId = page.url().split('/').pop()!.split('?')[0]!;
+  await page.goto(`/media/billing/invoices/${invoiceId}?view=paper`);
+  await expect(page.getByTestId('paper-total')).toHaveText('$307.00');
+  await expect(page.getByTestId('paper-balance')).toHaveText('$153.50');
+  await expect(page.getByTestId('paper')).toContainText(
+    '2019 Sea Ray Sundancer 320',
+  );
+
+  await page.getByTestId('send-invoice').click();
+  await expect(page.getByTestId('flash-ok')).toContainText('test mode');
+  await expect(page.getByTestId('status').first()).toHaveText('partially paid');
+  const invMail = await findMail(email, 'Invoice INV-');
+  expect(invMail.attachments[0]?.filename).toMatch(/^INV-\d+\.pdf$/);
+  const payUrl = linkAfter(invMail.text, 'Pay by card:');
+
+  // Customer pays the balance by link
+  await page.goto(payUrl);
+  await expect(page.getByTestId('fake-amount')).toHaveText('$153.50');
+  await expect(page.getByTestId('fake-total')).toHaveText('$158.11');
+  await page.getByTestId('fake-pay').click();
+  await expect(page.getByTestId('invoice-paid-banner')).toBeVisible();
+
+  await page.goto(`/media/billing/invoices/${invoiceId}`);
+  await expect(page.getByTestId('status').first()).toHaveText('paid');
+  await expect(page.getByTestId('paper-balance')).toHaveText('$0.00');
+
+  // Staff PDF
+  const pdf = await request.get(`/media/billing/invoices/${invoiceId}/pdf`, {
+    headers: {
+      cookie: (await page.context().cookies())
+        .map((c) => `${c.name}=${c.value}`)
+        .join('; '),
+    },
+  });
+  expect(pdf.status()).toBe(200);
+  expect(pdf.headers()['content-type']).toBe('application/pdf');
+  expect((await pdf.body()).subarray(0, 4).toString()).toBe('%PDF');
+
+  // Refund the first card payment (deposit) in full → balance reopens
+  const firstRefund = page
+    .getByTestId('payments-table')
+    .getByText('Refund', { exact: true })
+    .first();
+  await firstRefund.click();
+  await page.getByRole('button', { name: 'Refund to card' }).first().click();
+  await expect(page.getByTestId('flash-ok')).toContainText(
+    'Test refund completed',
+  );
+  await expect(page.getByTestId('status').first()).toHaveText('partially paid');
+  await expect(page.getByTestId('paper-balance')).toHaveText('$153.50');
+});
+
+test('billing: customer accepts by typing their name', async ({ page }) => {
+  test.setTimeout(90_000);
+  const stamp = Date.now();
+  const email = `click.accept.${stamp}@example.test`;
+  await login(page);
+  const customerId = await addCustomer(page, `Click Accept ${stamp}`, email);
+  const estimateId = await draftEstimate(page, customerId, 'Bottom paint');
+  await page.getByTestId('send-estimate').click();
+  await expect(page.getByTestId('flash-ok')).toBeVisible();
+  const mail = await findMail(email, 'Estimate EST-');
+  await page.goto(linkAfter(mail.text, 'Review and accept:'));
+  await page.locator('#name').fill('Click Accept Customer');
+  await page.getByLabel(/I accept estimate/).check();
+  await page.getByTestId('accept-estimate').click();
+  await expect(page.getByTestId('accepted-line')).toContainText(
+    'Accepted by Click Accept Customer',
+  );
+  await page.goto(`/media/billing/estimates/${estimateId}`);
+  await expect(page.getByTestId('status').first()).toHaveText('accepted');
+  await expect(page.getByTestId('work-order-link')).toBeVisible();
+});
+
+test('billing: customer links reject bad tokens', async ({ request }) => {
+  const res = await request.get(`/c/estimate/${'0'.repeat(64)}`);
+  expect(res.status()).toBe(404);
+  const bad = await request.get('/c/invoice/not-a-token');
+  expect(bad.status()).toBe(404);
+  const robots = await (await request.get('/robots.txt')).text();
+  expect(robots).toMatch(/Disallow:\s*\/c\//);
+});

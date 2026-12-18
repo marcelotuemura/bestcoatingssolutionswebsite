@@ -1,0 +1,243 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import {
+  sendInvoiceAction,
+  voidInvoiceAction,
+} from '@/app/media/billing/actions';
+import {
+  BillingShell,
+  DbMissing,
+  Flash,
+  Panel,
+  StatusTag,
+  btn,
+  btnDanger,
+  btnQuiet,
+  input,
+} from '@/components/billing/BillingShell';
+import {
+  ActivityPanel,
+  PaymentsPanel,
+  RecordPaymentPanel,
+} from '@/components/billing/DocPanels';
+import { DocumentEditor } from '@/components/billing/DocumentEditor';
+import { PaperView } from '@/components/billing/PaperView';
+import { PartialLinkBuilder } from '@/components/billing/PartialLinkBuilder';
+import { requireBillingPage } from '@/lib/billing/access';
+import { billingBaseUrl } from '@/lib/billing/config';
+import {
+  isBillingDatabaseConfigured,
+  withBillingActor,
+} from '@/lib/billing/db';
+import {
+  getInvoiceBundle,
+  listCrafts,
+  listCustomers,
+} from '@/lib/billing/repo';
+import { formatUsd } from '@/lib/billing/money';
+import { invoicePayPath, invoicePublicPath } from '@/lib/billing/service';
+
+export const dynamic = 'force-dynamic';
+
+const UUID = /^[0-9a-f-]{36}$/i;
+
+export default async function InvoicePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
+  const access = await requireBillingPage();
+  const { id } = await params;
+  const sp = await searchParams;
+  if (!isBillingDatabaseConfigured()) {
+    return (
+      <BillingShell active="invoices" title="Invoice">
+        <DbMissing />
+      </BillingShell>
+    );
+  }
+  if (!UUID.test(id)) notFound();
+  const data = await withBillingActor(access.actor, async (c) => {
+    const bundle = await getInvoiceBundle(c, id);
+    if (!bundle) return null;
+    const editing = bundle.doc.status === 'draft' && access.canEdit;
+    return {
+      bundle,
+      customers: editing ? await listCustomers(c) : [],
+      crafts: editing ? await listCrafts(c) : [],
+    };
+  });
+  if (!data) notFound();
+  const { bundle, customers, crafts } = data;
+  const inv = bundle.doc;
+  const editing =
+    inv.status === 'draft' && access.canEdit && sp.view !== 'paper';
+  const base = billingBaseUrl();
+  const open = inv.status === 'sent' || inv.status === 'partially_paid';
+
+  return (
+    <BillingShell
+      active="invoices"
+      title={`Invoice ${inv.number}`}
+      notice={<Flash ok={sp.ok} error={sp.error} />}
+      actions={
+        <>
+          <StatusTag status={inv.status} />
+          <a
+            href={`/media/billing/invoices/${inv.id}/pdf`}
+            className={btnQuiet}
+            target="_blank"
+            rel="noreferrer"
+          >
+            PDF
+          </a>
+          {inv.status === 'draft' && access.canEdit ? (
+            <Link
+              href={
+                editing
+                  ? `/media/billing/invoices/${inv.id}?view=paper`
+                  : `/media/billing/invoices/${inv.id}`
+              }
+              className={btnQuiet}
+            >
+              {editing ? 'Preview' : 'Edit'}
+            </Link>
+          ) : null}
+          {access.canManage && (inv.status === 'draft' || open) ? (
+            <form action={sendInvoiceAction}>
+              <input type="hidden" name="id" value={inv.id} />
+              <button type="submit" className={btn} data-testid="send-invoice">
+                {inv.status === 'draft' ? 'Send to customer' : 'Send again'}
+              </button>
+            </form>
+          ) : null}
+        </>
+      }
+    >
+      {inv.work_order_id ? (
+        <p className="mb-4 text-sm">
+          From{' '}
+          <Link
+            href={`/media/billing/work-orders/${inv.work_order_id}`}
+            className="font-medium text-[#0066cc] underline"
+          >
+            work order
+          </Link>
+          {inv.estimate_id ? (
+            <>
+              {' '}
+              and{' '}
+              <Link
+                href={`/media/billing/estimates/${inv.estimate_id}`}
+                className="font-medium text-[#0066cc] underline"
+              >
+                estimate
+              </Link>
+            </>
+          ) : null}
+          .
+          {inv.status === 'draft'
+            ? ' Edit the line items if the final work differed from the estimate.'
+            : ''}
+        </p>
+      ) : null}
+
+      {editing && inv.amount_paid > 0 ? (
+        <p
+          className="mb-3 border-l-4 border-[#0066cc] bg-white px-3 py-2 text-sm"
+          data-testid="credited-note"
+        >
+          {formatUsd(inv.amount_paid)} already received (deposit / payments) is
+          credited. Balance due after these lines: total minus{' '}
+          {formatUsd(inv.amount_paid)}.
+        </p>
+      ) : null}
+      {editing ? (
+        <DocumentEditor
+          kind="invoice"
+          customers={customers}
+          crafts={crafts}
+          initial={{
+            id: inv.id,
+            customer_id: inv.customer_id,
+            craft_id: inv.craft_id,
+            title: inv.title,
+            notes: inv.notes,
+            terms: inv.terms,
+            tax_rate: inv.tax_rate,
+            due_date: inv.due_date,
+            items: bundle.items,
+          }}
+        />
+      ) : (
+        <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
+          <PaperView kind="invoice" bundle={bundle} />
+          <div>
+            {inv.status !== 'draft' ? (
+              <Panel title="Customer links">
+                <label
+                  className="mb-1 block text-xs text-[#5b6675]"
+                  htmlFor="inv-view"
+                >
+                  View invoice
+                </label>
+                <input
+                  id="inv-view"
+                  readOnly
+                  value={`${base}${invoicePublicPath(inv.public_token)}`}
+                  className={`${input} text-xs`}
+                  data-testid="invoice-public-url"
+                />
+                {open ? (
+                  <>
+                    <label
+                      className="mt-2 mb-1 block text-xs text-[#5b6675]"
+                      htmlFor="inv-pay"
+                    >
+                      Pay full balance by card
+                    </label>
+                    <input
+                      id="inv-pay"
+                      readOnly
+                      value={`${base}${invoicePayPath(inv.public_token)}`}
+                      className={`${input} text-xs`}
+                    />
+                    <PartialLinkBuilder
+                      baseLink={`${base}${invoicePayPath(inv.public_token)}`}
+                      max={inv.balance_due}
+                    />
+                  </>
+                ) : null}
+              </Panel>
+            ) : null}
+            {access.canManage && open ? (
+              <RecordPaymentPanel
+                documentType="invoice"
+                documentId={inv.id}
+                suggested={inv.balance_due}
+              />
+            ) : null}
+            <PaymentsPanel
+              payments={bundle.payments}
+              canManage={access.canManage}
+              returnTo={`/media/billing/invoices/${inv.id}`}
+            />
+            <ActivityPanel activity={bundle.activity} emails={bundle.emails} />
+            {access.canManage &&
+            inv.status !== 'void' &&
+            inv.amount_paid === 0 ? (
+              <form action={voidInvoiceAction}>
+                <input type="hidden" name="id" value={inv.id} />
+                <button type="submit" className={btnDanger}>
+                  Void invoice
+                </button>
+              </form>
+            ) : null}
+          </div>
+        </div>
+      )}
+    </BillingShell>
+  );
+}

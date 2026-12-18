@@ -13,14 +13,14 @@
 create table if not exists public.billing_settings (
   id smallint primary key default 1 check (id = 1),
   company_name text not null default 'Best Coatings Solutions',
-  company_address text not null default '',
-  company_phone text not null default '',
-  company_email text not null default '',
+  company_address text not null default 'Fort Lauderdale, FL',
+  company_phone text not null default '305-747-8352',
+  company_email text not null default 'info@bestcoatingssolutions.com',
   company_website text not null default 'https://bestcoatingssolutions.com',
   default_tax_rate numeric(6,3) not null default 7.000
     check (default_tax_rate >= 0 and default_tax_rate <= 30),
   default_deposit_percent numeric(5,2) not null default 50
-    check (default_deposit_percent >= 0 and default_deposit_percent <= 100),
+    check (default_deposit_percent in (0, 25, 35, 50, 100)),
   card_surcharge_percent numeric(5,2) not null default 3.00
     check (card_surcharge_percent >= 0 and card_surcharge_percent <= 3),
   card_surcharge_enabled boolean not null default true,
