@@ -1,9 +1,9 @@
 {
   "kind": "local_postgres_rbac",
   "liveSupabaseClaimed": false,
-  "database": "media_phase5_9b26b0",
-  "startedAt": "2026-12-18T15:18:08.600Z",
-  "finishedAt": "2026-12-18T15:18:09.315Z",
+  "database": "media_phase5_62e704",
+  "startedAt": "2026-12-18T16:46:27.104Z",
+  "finishedAt": "2026-12-18T16:46:27.907Z",
   "migrationsApplied": [
     "supabase/migrations/20260724190000_media_phase5_schema.sql",
     "supabase/migrations/20260724190001_media_phase5_rls.sql",
@@ -23,7 +23,9 @@
     "supabase/migrations/20260729030000_media_phase2a_inventory_reviews.sql",
     "supabase/migrations/20260729143000_media_phase2a_lint_unused_vars.sql",
     "supabase/migrations/20261218120000_media_authz_service_context_fix.sql",
-    "supabase/migrations/20261218120100_media_publication_approve_lock.sql"
+    "supabase/migrations/20261218120100_media_publication_approve_lock.sql",
+    "supabase/migrations/20261218130000_billing_schema.sql",
+    "supabase/migrations/20261218130001_billing_rpcs.sql"
   ],
   "passes": [
     "anon_no_assets",
@@ -81,7 +83,18 @@
     "phase0_editor_direct_asset_insert_denied",
     "phase0_cross_workspace_external_id_refused",
     "phase0_non_postgres_session_not_service",
-    "all_phase0_authz_fix_assertions"
+    "all_phase0_authz_fix_assertions",
+    "phase1_viewer_read_only",
+    "phase1_editor_estimate_totals_and_deposit",
+    "phase1_role_gates",
+    "phase1_stripe_deposit_accepts_and_creates_work_order",
+    "phase1_invoice_credits_deposit",
+    "phase1_stripe_balance_marks_paid",
+    "phase1_stripe_refund_updates_invoice",
+    "phase1_manual_payment_and_viewer_read",
+    "phase1_click_accept_records_and_creates_work_order",
+    "phase1_sequential_numbers",
+    "all_phase1_billing_assertions"
   ],
   "ok": true,
   "notes": [

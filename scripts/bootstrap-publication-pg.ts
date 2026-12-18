@@ -105,6 +105,8 @@ const migrations = [
   'supabase/migrations/20260729143000_media_phase2a_lint_unused_vars.sql',
   'supabase/migrations/20261218120000_media_authz_service_context_fix.sql',
   'supabase/migrations/20261218120100_media_publication_approve_lock.sql',
+  'supabase/migrations/20261218130000_billing_schema.sql',
+  'supabase/migrations/20261218130001_billing_rpcs.sql',
 ];
 
 run(PSQL_CMD, [...PSQL_PREFIX, '-c', `drop database if exists ${DB}`]);

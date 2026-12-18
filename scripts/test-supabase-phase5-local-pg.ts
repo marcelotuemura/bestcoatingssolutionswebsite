@@ -156,6 +156,8 @@ alter table storage.objects enable row level security;
     'supabase/migrations/20260729143000_media_phase2a_lint_unused_vars.sql',
     'supabase/migrations/20261218120000_media_authz_service_context_fix.sql',
     'supabase/migrations/20261218120100_media_publication_approve_lock.sql',
+    'supabase/migrations/20261218130000_billing_schema.sql',
+    'supabase/migrations/20261218130001_billing_rpcs.sql',
   ];
 
   for (const rel of migrations) {
@@ -233,6 +235,7 @@ alter table public.media_gallery_events force row level security;
     path.join(ROOT, 'supabase/tests/phase7_gallery_rls_local.sql'),
     path.join(ROOT, 'supabase/tests/phase2a_inventory_reviews_rls_local.sql'),
     path.join(ROOT, 'supabase/tests/phase0_authz_fixes_local.sql'),
+    path.join(ROOT, 'supabase/tests/phase1_billing_local.sql'),
   ];
   const passes: string[] = [];
   for (const testFile of testFiles) {
@@ -256,7 +259,8 @@ alter table public.media_gallery_events force row level security;
       passes.includes('all_local_rbac_assertions') &&
       passes.includes('all_phase6_publication_rls_assertions') &&
       passes.includes('all_phase7_gallery_rls_assertions') &&
-      passes.includes('all_phase0_authz_fix_assertions'),
+      passes.includes('all_phase0_authz_fix_assertions') &&
+      passes.includes('all_phase1_billing_assertions'),
     notes: [
       'Local Postgres with stub auth.uid()/storage — not a live Supabase project.',
       'Auth session, signed URLs, and hosted Storage behavior still require pnpm test:supabase:phase5.',
