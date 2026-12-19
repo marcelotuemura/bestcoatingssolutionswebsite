@@ -166,5 +166,37 @@ begin
   end if;
   raise notice 'PASS: billing_totals_order_and_rounding';
 
+  -- Advisor hardening (20261219150000): helpers pin search_path, anon cannot call
+  -- billing_sell_price, every billing foreign key is indexed, policies wrap auth.uid().
+  if exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname in ('billing_payment_net_applied', 'billing_default_surcharge', 'billing_sell_price')
+      and not coalesce(p.proconfig::text[] && array['search_path=public'], false)
+  ) then
+    raise exception 'FAIL: billing helper without pinned search_path';
+  end if;
+  if has_function_privilege('anon', 'public.billing_sell_price(numeric, numeric)', 'EXECUTE') then
+    raise exception 'FAIL: anon can execute billing_sell_price';
+  end if;
+  if exists (
+    select 1 from pg_constraint c
+    where c.contype = 'f' and c.conrelid::regclass::text like 'billing_%'
+      and not exists (
+        select 1 from pg_index i
+        where i.indrelid = c.conrelid
+          and (i.indkey::int2[])[0:array_length(c.conkey, 1) - 1] = c.conkey)
+  ) then
+    raise exception 'FAIL: unindexed billing foreign key';
+  end if;
+  if exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename like 'billing_%'
+      and qual ~ 'auth\.uid\(\)' and qual !~* 'select auth\.uid\(\)'
+  ) then
+    raise exception 'FAIL: billing policy calls auth.uid() per row';
+  end if;
+  raise notice 'PASS: billing_advisor_hardening';
+
   raise notice 'PASS: all_billing_supplies_assertions';
 end $$;
