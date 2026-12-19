@@ -102,8 +102,10 @@ describe('email templates', () => {
       estimate: {
         number: 'EST-1001',
         title: 'Hull polish',
-        total: 307,
-        deposit_amount: 153.5,
+        total: 316.21,
+        surcharge_percent: 3,
+        surcharge_amount: 9.21,
+        deposit_amount: 158.11,
         valid_until: '2027-01-17',
       } as Estimate,
       viewUrl: 'https://x.test/c/estimate/t',
@@ -111,13 +113,15 @@ describe('email templates', () => {
     });
     expect(mail.subject).toBe('Estimate EST-1001 from Best Coatings Solutions');
     expect(mail.html).toContain('Review and accept estimate');
-    expect(mail.html).toContain('Pay $153.50 deposit now');
+    expect(mail.html).toContain('Pay $158.11 deposit now');
     expect(mail.html).toContain('Jane &lt;Boater&gt;'.split(' ')[0]);
     expect(mail.html).not.toContain('<Boater>');
     expect(mail.text).toContain(
       'Pay deposit now: https://x.test/c/pay/estimate/t',
     );
-    expect(mail.html).toContain('3% card surcharge');
+    expect(mail.html).toContain('Includes surcharge (3%)');
+    expect(mail.html).toContain('$9.21');
+    expect(mail.text).toContain('includes 3% surcharge, $9.21');
   });
 
   it('invoice email shows credited deposit and balance', () => {
@@ -129,6 +133,8 @@ describe('email templates', () => {
         number: 'INV-1001',
         title: '',
         total: 307,
+        surcharge_percent: 0,
+        surcharge_amount: 0,
         amount_paid: 153.5,
         balance_due: 153.5,
         due_date: '2027-01-17',
@@ -139,6 +145,7 @@ describe('email templates', () => {
     expect(mail.html).toContain('−$153.50');
     expect(mail.html).toContain('Pay $153.50 by card');
     expect(mail.text).toContain('Balance due $153.50');
+    expect(mail.html).not.toContain('surcharge');
   });
 
   it('receipt shows the surcharge as its own line', () => {

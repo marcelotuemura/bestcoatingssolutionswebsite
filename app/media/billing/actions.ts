@@ -149,6 +149,7 @@ export type DocumentDraftInput = {
   notes: string;
   terms: string;
   tax_rate: string;
+  surcharge_percent?: string;
   valid_until?: string;
   due_date?: string;
   deposit_mode?: 'percent' | 'fixed';

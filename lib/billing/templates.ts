@@ -80,17 +80,18 @@ export function estimateEmail(input: {
 <p>Here is estimate <strong>${escapeHtml(e.number)}</strong> for ${escapeHtml(what)}${boat ? ` on ${escapeHtml(boat)}` : ''}.</p>
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:12px 0;font-size:15px">
 <tr><td style="padding:2px 16px 2px 0;color:#5b6675">Estimate total</td><td style="font-weight:700">${formatUsd(e.total)}</td></tr>
+${e.surcharge_percent > 0 ? `<tr><td style="padding:2px 16px 2px 0;color:#5b6675">Includes surcharge (${e.surcharge_percent}%)</td><td>${formatUsd(e.surcharge_amount)}</td></tr>` : ''}
 <tr><td style="padding:2px 16px 2px 0;color:#5b6675">Valid until</td><td>${escapeHtml(e.valid_until)}</td></tr>
 </table>
 ${deposit}
 <p style="margin:20px 0 8px">${buttons}</p>
-<p style="color:#5b6675;font-size:13px">${settings.card_surcharge_enabled ? `Card payments include a ${settings.card_surcharge_percent}% card surcharge, shown before you pay. ` : ''}A PDF copy is attached. Questions? Reply to this email or call ${escapeHtml(settings.company_phone)}.</p>`,
+<p style="color:#5b6675;font-size:13px">A PDF copy is attached. Questions? Reply to this email or call ${escapeHtml(settings.company_phone)}.</p>`,
   );
   const text = [
     `Hi ${name},`,
     '',
     `Estimate ${e.number} for ${what}${boat ? ` on ${boat}` : ''}.`,
-    `Total: ${formatUsd(e.total)} · Valid until ${e.valid_until}`,
+    `Total: ${formatUsd(e.total)}${e.surcharge_percent > 0 ? ` (includes ${e.surcharge_percent}% surcharge, ${formatUsd(e.surcharge_amount)})` : ''} · Valid until ${e.valid_until}`,
     e.deposit_amount > 0
       ? `Deposit to book the work: ${formatUsd(e.deposit_amount)} (paying it also accepts the estimate).`
       : '',
@@ -98,9 +99,6 @@ ${deposit}
     `Review and accept: ${input.viewUrl}`,
     input.payDepositUrl ? `Pay deposit now: ${input.payDepositUrl}` : '',
     '',
-    settings.card_surcharge_enabled
-      ? `Card payments include a ${settings.card_surcharge_percent}% surcharge, shown before you pay.`
-      : '',
     `${settings.company_name} · ${settings.company_phone}`,
   ]
     .filter((l) => l !== '')
@@ -133,19 +131,20 @@ export function invoiceEmail(input: {
 <p>Invoice <strong>${escapeHtml(i.number)}</strong>${i.title ? ` for ${escapeHtml(i.title)}` : ''}${boat ? ` on ${escapeHtml(boat)}` : ''} is attached.</p>
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:12px 0;font-size:15px">
 <tr><td style="padding:2px 16px 2px 0;color:#5b6675">Invoice total</td><td>${formatUsd(i.total)}</td></tr>
+${i.surcharge_percent > 0 ? `<tr><td style="padding:2px 16px 2px 0;color:#5b6675">Includes surcharge (${i.surcharge_percent}%)</td><td>${formatUsd(i.surcharge_amount)}</td></tr>` : ''}
 ${credited}
 <tr><td style="padding:2px 16px 2px 0;color:#5b6675">Balance due</td><td style="font-weight:700">${formatUsd(i.balance_due)}</td></tr>
 <tr><td style="padding:2px 16px 2px 0;color:#5b6675">Due date</td><td>${escapeHtml(i.due_date)}</td></tr>
 </table>
 <p style="margin:20px 0 8px">${input.payUrl ? button(input.payUrl, `Pay ${formatUsd(i.balance_due)} by card`, true) : ''}${button(input.viewUrl, 'View invoice', !input.payUrl)}</p>
 <p style="white-space:pre-line;font-size:14px">${escapeHtml(settings.payment_instructions)}</p>
-<p style="color:#5b6675;font-size:13px">${settings.card_surcharge_enabled ? `Card payments include a ${settings.card_surcharge_percent}% surcharge, shown before you pay. ` : ''}Questions? Reply to this email or call ${escapeHtml(settings.company_phone)}.</p>`,
+<p style="color:#5b6675;font-size:13px">Questions? Reply to this email or call ${escapeHtml(settings.company_phone)}.</p>`,
   );
   const text = [
     `Hi ${name},`,
     '',
     `Invoice ${i.number}${i.title ? ` for ${i.title}` : ''}${boat ? ` on ${boat}` : ''}.`,
-    `Total ${formatUsd(i.total)}${i.amount_paid > 0 ? ` · Paid ${formatUsd(i.amount_paid)}` : ''} · Balance due ${formatUsd(i.balance_due)} by ${i.due_date}`,
+    `Total ${formatUsd(i.total)}${i.surcharge_percent > 0 ? ` (includes ${i.surcharge_percent}% surcharge, ${formatUsd(i.surcharge_amount)})` : ''}${i.amount_paid > 0 ? ` · Paid ${formatUsd(i.amount_paid)}` : ''} · Balance due ${formatUsd(i.balance_due)} by ${i.due_date}`,
     '',
     input.payUrl ? `Pay by card: ${input.payUrl}` : '',
     `View invoice: ${input.viewUrl}`,

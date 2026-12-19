@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 /*
  * Phase 1 billing — full flow with the local Stripe stand-in (no keys needed):
  * customer → boat → estimate (50% deposit) → email (test mode) → customer pays
- * deposit (3% surcharge) → estimate accepted + work order → invoice crediting
+ * deposit (3% surcharge line on the estimate) → estimate accepted + work order → invoice crediting
  * the deposit → email → customer pays balance → paid → refund → PDF.
  */
 
@@ -100,11 +100,14 @@ async function draftEstimate(
   await editor.getByLabel('Line 2 unit').fill('hr');
   await editor.getByLabel('Line 2 price').fill('50');
   await editor.getByLabel('Line 2 taxable').uncheck();
-  // 2×50 taxable + 4×50 labor (not taxed) + 7% tax on 100 = 307.00
-  await expect(editor.getByTestId('editor-total')).toHaveText('$307.00');
-  // Deposit popup defaults to 50%
+  // 2×50 taxable + 4×50 labor (not taxed) + 7% tax on 100 = 307.00,
+  // then the default 3% surcharge line on 307.00 = 9.21 → 316.21
+  await expect(editor.locator('#surcharge')).toHaveValue('3');
+  await expect(editor.getByTestId('editor-surcharge')).toHaveText('$9.21');
+  await expect(editor.getByTestId('editor-total')).toHaveText('$316.21');
+  // Deposit popup defaults to 50% of the total
   await expect(editor.locator('#deposit')).toHaveValue('50');
-  await expect(editor.getByTestId('editor-deposit')).toHaveText('$153.50');
+  await expect(editor.getByTestId('editor-deposit')).toHaveText('$158.11');
   await editor.getByRole('button', { name: 'Save draft' }).click();
   await expect(page).toHaveURL(/\/media\/billing\/estimates\/[0-9a-f-]{36}/);
   return page.url().split('/').pop()!.split('?')[0]!;
@@ -160,10 +163,12 @@ test('billing: estimate → deposit by card → work order → invoice → paid 
   const payDepositUrl = linkAfter(estMail.text, 'Pay deposit now:');
   const estimateViewUrl = linkAfter(estMail.text, 'Review and accept:');
 
-  // Customer page shows Accept + Pay deposit with the surcharge line
+  // Customer page: the surcharge is a line on the estimate itself
   await page.goto(estimateViewUrl);
-  await expect(page.getByTestId('customer-actions')).toContainText(
-    'Card surcharge (3%)',
+  await expect(page.getByTestId('paper-surcharge')).toHaveText('$9.21');
+  await expect(page.getByTestId('paper')).toContainText('Surcharge (3%)');
+  await expect(page.getByTestId('customer-actions')).not.toContainText(
+    'surcharge',
   );
   await expect(page.getByTestId('pay-deposit')).toHaveText(
     'Pay $158.11 deposit',
@@ -172,8 +177,9 @@ test('billing: estimate → deposit by card → work order → invoice → paid 
   // Pay the deposit (local Stripe stand-in)
   await page.goto(payDepositUrl);
   await expect(page.getByTestId('fake-checkout')).toBeVisible();
-  await expect(page.getByTestId('fake-amount')).toHaveText('$153.50');
-  await expect(page.getByTestId('fake-surcharge')).toHaveText('$4.61');
+  // Charged once: no second surcharge at checkout
+  await expect(page.getByTestId('fake-amount')).toHaveText('$158.11');
+  await expect(page.getByTestId('fake-surcharge')).toHaveCount(0);
   await expect(page.getByTestId('fake-total')).toHaveText('$158.11');
   await page.getByTestId('fake-pay').click();
   await expect(page.getByTestId('customer-paid')).toBeVisible();
@@ -201,8 +207,9 @@ test('billing: estimate → deposit by card → work order → invoice → paid 
   );
   const invoiceId = page.url().split('/').pop()!.split('?')[0]!;
   await page.goto(`/media/billing/invoices/${invoiceId}?view=paper`);
-  await expect(page.getByTestId('paper-total')).toHaveText('$307.00');
-  await expect(page.getByTestId('paper-balance')).toHaveText('$153.50');
+  await expect(page.getByTestId('paper-surcharge')).toHaveText('$9.21');
+  await expect(page.getByTestId('paper-total')).toHaveText('$316.21');
+  await expect(page.getByTestId('paper-balance')).toHaveText('$158.10');
   await expect(page.getByTestId('paper')).toContainText(
     '2019 Sea Ray Sundancer 320',
   );
@@ -216,8 +223,9 @@ test('billing: estimate → deposit by card → work order → invoice → paid 
 
   // Customer pays the balance by link
   await page.goto(payUrl);
-  await expect(page.getByTestId('fake-amount')).toHaveText('$153.50');
-  await expect(page.getByTestId('fake-total')).toHaveText('$158.11');
+  await expect(page.getByTestId('fake-amount')).toHaveText('$158.10');
+  await expect(page.getByTestId('fake-surcharge')).toHaveCount(0);
+  await expect(page.getByTestId('fake-total')).toHaveText('$158.10');
   await page.getByTestId('fake-pay').click();
   await expect(page.getByTestId('invoice-paid-banner')).toBeVisible();
 
@@ -248,7 +256,44 @@ test('billing: estimate → deposit by card → work order → invoice → paid 
     'Test refund completed',
   );
   await expect(page.getByTestId('status').first()).toHaveText('partially paid');
-  await expect(page.getByTestId('paper-balance')).toHaveText('$153.50');
+  await expect(page.getByTestId('paper-balance')).toHaveText('$158.11');
+});
+
+test('billing: surcharge line is editable per document, 0% removes it', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const stamp = Date.now();
+  await login(page);
+  const customerId = await addCustomer(
+    page,
+    `Surcharge Edit ${stamp}`,
+    `surcharge.edit.${stamp}@example.test`,
+  );
+  const estimateId = await draftEstimate(page, customerId, 'Gelcoat repair');
+
+  // Edit the draft: 0% removes the line and the amount
+  await page.goto(`/media/billing/estimates/${estimateId}`);
+  const editor = page.getByTestId('estimate-editor');
+  await editor.locator('#surcharge').fill('0');
+  await expect(editor.getByTestId('editor-surcharge')).toHaveText('$0.00');
+  await expect(editor.getByTestId('editor-total')).toHaveText('$307.00');
+  await expect(editor.getByTestId('editor-deposit')).toHaveText('$153.50');
+  await editor.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page).toHaveURL(/ok=Saved/);
+  await page.goto(`/media/billing/estimates/${estimateId}?view=paper`);
+  await expect(page.getByTestId('paper-total')).toHaveText('$307.00');
+  await expect(page.getByTestId('paper-surcharge')).toHaveCount(0);
+
+  // A different percentage: 2.5% of 307.00 = 7.68 → 314.68
+  await page.goto(`/media/billing/estimates/${estimateId}`);
+  await editor.locator('#surcharge').fill('2.5');
+  await expect(editor.getByTestId('editor-surcharge')).toHaveText('$7.68');
+  await editor.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page).toHaveURL(/ok=Saved/);
+  await page.goto(`/media/billing/estimates/${estimateId}?view=paper`);
+  await expect(page.getByTestId('paper-surcharge')).toHaveText('$7.68');
+  await expect(page.getByTestId('paper-total')).toHaveText('$314.68');
 });
 
 test('billing: customer accepts by typing their name', async ({ page }) => {

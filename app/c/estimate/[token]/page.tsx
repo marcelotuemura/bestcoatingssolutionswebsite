@@ -6,7 +6,7 @@ import {
   isBillingDatabaseConfigured,
   withBillingService,
 } from '@/lib/billing/db';
-import { computeSurcharge, formatUsd } from '@/lib/billing/money';
+import { formatUsd } from '@/lib/billing/money';
 import { getEstimateBundleByToken } from '@/lib/billing/repo';
 import { acceptEstimatePublic, estimatePayPath } from '@/lib/billing/service';
 import { todayLocal } from '@/lib/billing/dates';
@@ -52,10 +52,6 @@ export default async function CustomerEstimatePage({
     depositDue >= 0.5 &&
     (e.status === 'sent' || e.status === 'accepted') &&
     resolveStripeMode() !== 'off';
-  const surcharge = computeSurcharge(
-    depositDue,
-    s.card_surcharge_enabled ? s.card_surcharge_percent : 0,
-  ).surcharge;
   const expired = e.valid_until < todayLocal();
 
   return (
@@ -156,19 +152,9 @@ export default async function CustomerEstimatePage({
                   Pay the deposit by card
                 </h2>
                 <dl className="mt-2 space-y-0.5 text-sm">
-                  <div className="flex justify-between">
+                  <div className="flex justify-between font-semibold">
                     <dt>Deposit</dt>
                     <dd>{formatUsd(depositDue)}</dd>
-                  </div>
-                  {surcharge > 0 ? (
-                    <div className="flex justify-between text-[#5b6675]">
-                      <dt>Card surcharge ({s.card_surcharge_percent}%)</dt>
-                      <dd>{formatUsd(surcharge)}</dd>
-                    </div>
-                  ) : null}
-                  <div className="flex justify-between border-t border-[#0a1a2f] pt-1 font-semibold">
-                    <dt>You pay</dt>
-                    <dd>{formatUsd(depositDue + surcharge)}</dd>
                   </div>
                 </dl>
                 <a
@@ -176,14 +162,14 @@ export default async function CustomerEstimatePage({
                   className="mt-3 inline-block bg-[#0a1a2f] px-4 py-2 text-sm font-semibold text-white hover:bg-[#163254]"
                   data-testid="pay-deposit"
                 >
-                  Pay {formatUsd(depositDue + surcharge)} deposit
+                  Pay {formatUsd(depositDue)} deposit
                 </a>
                 <p className="mt-2 text-xs text-[#5b6675]">
                   {e.status === 'sent'
                     ? 'Paying the deposit also accepts the estimate. '
                     : ''}
-                  Secure card page by Stripe. To avoid the surcharge, pay by
-                  check, Zelle or transfer (see How to pay).
+                  Secure card page by Stripe. You are charged exactly the amount
+                  shown.
                 </p>
               </div>
             ) : null}

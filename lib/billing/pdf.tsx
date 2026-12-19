@@ -363,6 +363,12 @@ function BillingPdf(props: Props) {
               </Text>
               <Text>{formatUsd(doc.tax_amount)}</Text>
             </View>
+            {doc.surcharge_percent > 0 ? (
+              <View style={s.totalRow}>
+                <Text>Surcharge ({doc.surcharge_percent}%)</Text>
+                <Text>{formatUsd(doc.surcharge_amount)}</Text>
+              </View>
+            ) : null}
             {isEstimate ? (
               <>
                 <View style={s.grand}>
@@ -424,13 +430,10 @@ function BillingPdf(props: Props) {
           <Text style={{ lineHeight: 1.3 }}>
             {settings.payment_instructions}
           </Text>
-          {settings.card_surcharge_enabled ? (
-            <Text style={{ color: MUTED, marginTop: 4, lineHeight: 1.3 }}>
-              Card payments are accepted online through the secure payment link
-              and include a {settings.card_surcharge_percent}% card surcharge,
-              shown as a separate line before you pay.
-            </Text>
-          ) : null}
+          <Text style={{ color: MUTED, marginTop: 4, lineHeight: 1.3 }}>
+            Card payments are accepted online through the secure payment link,
+            for the amounts shown on this {isEstimate ? 'estimate' : 'invoice'}.
+          </Text>
         </View>
 
         <View style={s.footer} fixed>

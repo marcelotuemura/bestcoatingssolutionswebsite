@@ -54,6 +54,7 @@ export type EditorInitial = {
   notes?: string;
   terms?: string;
   tax_rate: number;
+  surcharge_percent: number;
   valid_until?: string;
   due_date?: string;
   deposit_mode?: 'percent' | 'fixed';
@@ -82,6 +83,9 @@ export function DocumentEditor({
   const [notes, setNotes] = useState(initial.notes ?? '');
   const [terms, setTerms] = useState(initial.terms ?? '');
   const [taxRate, setTaxRate] = useState(String(initial.tax_rate));
+  const [surchargePct, setSurchargePct] = useState(
+    String(initial.surcharge_percent),
+  );
   const [dateValue, setDateValue] = useState(
     (kind === 'estimate' ? initial.valid_until : initial.due_date) ?? '',
   );
@@ -122,8 +126,9 @@ export function DocumentEditor({
             taxable: r.taxable,
           })),
         Number(taxRate) || 0,
+        Number(surchargePct) || 0,
       ),
-    [rows, taxRate],
+    [rows, taxRate, surchargePct],
   );
   const deposit =
     kind === 'estimate'
@@ -173,6 +178,7 @@ export function DocumentEditor({
       notes,
       terms,
       tax_rate: taxRate,
+      surcharge_percent: surchargePct || '0',
       items,
     };
     if (kind === 'estimate') {
@@ -480,6 +486,23 @@ export function DocumentEditor({
               Tax {taxRate}% on {formatUsd(totals.taxableSubtotal)}
             </dt>
             <dd>{formatUsd(totals.taxAmount)}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-2 text-[#5b6675]">
+            <dt className="flex items-center gap-1.5">
+              <label htmlFor="surcharge">Surcharge</label>
+              <input
+                id="surcharge"
+                inputMode="decimal"
+                aria-label="Surcharge percent"
+                className="w-14 rounded border border-[#c9d0d8] px-1.5 py-0.5 text-right text-sm"
+                value={surchargePct}
+                onChange={(e) => setSurchargePct(e.target.value)}
+              />
+              <span>%</span>
+            </dt>
+            <dd data-testid="editor-surcharge">
+              {formatUsd(totals.surchargeAmount)}
+            </dd>
           </div>
           <div className="flex justify-between border-t-2 border-[#0a1a2f] pt-1.5 text-base font-semibold">
             <dt>Total</dt>

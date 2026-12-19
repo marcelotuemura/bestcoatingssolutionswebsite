@@ -10,7 +10,10 @@ export type DepositPercent = (typeof DEPOSIT_PERCENT_CHOICES)[number];
 /** Round half away from zero to cents, like Postgres numeric round(x, 2). */
 export function roundCents(value: number): number {
   const sign = value < 0 ? -1 : 1;
-  return (sign * Math.round(Math.abs(value) * 100 + Number.EPSILON)) / 100;
+  // toPrecision(12) drops float noise (316.21 * 0.5 = 158.10499…) so a true
+  // half cent rounds up, as Postgres numeric does.
+  const cents = Number((Math.abs(value) * 100).toPrecision(12));
+  return (sign * Math.round(cents)) / 100;
 }
 
 export function toCents(value: number): number {
@@ -32,6 +35,7 @@ export type DocumentTotals = {
   readonly subtotal: number;
   readonly taxableSubtotal: number;
   readonly taxAmount: number;
+  readonly surchargeAmount: number;
   readonly total: number;
 };
 
@@ -40,9 +44,14 @@ export function lineTotal(line: Pick<DraftLine, 'quantity' | 'unitPrice'>) {
   return roundCents(qty * roundCents(line.unitPrice));
 }
 
+/**
+ * Subtotal, tax, card surcharge and total, in that order. The surcharge is a
+ * percentage of subtotal + tax, like billing_recompute_* in the database.
+ */
 export function computeTotals(
   lines: readonly DraftLine[],
   taxRatePercent: number,
+  surchargePercent = 0,
 ): DocumentTotals {
   let subtotal = 0;
   let taxableSubtotal = 0;
@@ -52,11 +61,15 @@ export function computeTotals(
     if (line.taxable) taxableSubtotal = roundCents(taxableSubtotal + t);
   }
   const taxAmount = roundCents((taxableSubtotal * taxRatePercent) / 100);
+  const surchargeAmount = roundCents(
+    ((subtotal + taxAmount) * surchargePercent) / 100,
+  );
   return {
     subtotal,
     taxableSubtotal,
     taxAmount,
-    total: roundCents(subtotal + taxAmount),
+    surchargeAmount,
+    total: roundCents(subtotal + taxAmount + surchargeAmount),
   };
 }
 
@@ -68,26 +81,4 @@ export function computeDeposit(
 ): number {
   if (mode === 'fixed') return Math.min(roundCents(fixed ?? 0), total);
   return roundCents((total * percent) / 100);
-}
-
-export type SurchargeBreakdown = {
-  readonly amount: number;
-  readonly surchargePercent: number;
-  readonly surcharge: number;
-  readonly totalCharged: number;
-};
-
-/** Card surcharge shown as its own line at checkout and on the receipt. */
-export function computeSurcharge(
-  amount: number,
-  surchargePercent: number,
-): SurchargeBreakdown {
-  const base = roundCents(amount);
-  const surcharge = roundCents((base * surchargePercent) / 100);
-  return {
-    amount: base,
-    surchargePercent,
-    surcharge,
-    totalCharged: roundCents(base + surcharge),
-  };
 }

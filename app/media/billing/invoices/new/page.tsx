@@ -64,6 +64,9 @@ export default async function NewInvoicePage({
               ? sp.customer
               : '',
           tax_rate: settings.default_tax_rate,
+          surcharge_percent: settings.card_surcharge_enabled
+            ? settings.card_surcharge_percent
+            : 0,
           terms: settings.invoice_terms,
           due_date: addDays(settings.invoice_due_days),
         }}

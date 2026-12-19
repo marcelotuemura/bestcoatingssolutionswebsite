@@ -167,6 +167,7 @@ export default async function InvoicePage({
             notes: inv.notes,
             terms: inv.terms,
             tax_rate: inv.tax_rate,
+            surcharge_percent: inv.surcharge_percent,
             due_date: inv.due_date,
             items: bundle.items,
           }}

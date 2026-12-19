@@ -80,6 +80,9 @@ type DocBase = {
   subtotal: number;
   taxable_subtotal: number;
   tax_amount: number;
+  /** Card surcharge %, editable per document (0 = none). */
+  surcharge_percent: number;
+  surcharge_amount: number;
   total: number;
   public_token: string;
   sent_at: string | null;

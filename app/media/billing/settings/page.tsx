@@ -140,11 +140,11 @@ export default async function BillingSettingsPage({
                   name="card_surcharge_enabled"
                   defaultChecked={s.card_surcharge_enabled}
                 />
-                Add a card surcharge to online card payments
+                Add a surcharge line to new estimates and invoices
               </label>
               <div className="mt-2 w-40">
                 <label className={label} htmlFor="card_surcharge_percent">
-                  Surcharge % (max 3)
+                  Default surcharge % (max 3)
                 </label>
                 <input
                   id="card_surcharge_percent"
@@ -155,10 +155,9 @@ export default async function BillingSettingsPage({
                 />
               </div>
               <p className="mt-2 text-xs text-[#5b6675]">
-                Shown to the customer as its own line on the Stripe page and the
-                receipt. Card-network rules apply (notice to the networks,
-                disclosure, no surcharge on debit cards); confirm with your
-                accountant before going live.
+                Default only: the line appears under Tax on each estimate and
+                invoice, and staff can change the % on each one (0 removes it).
+                Changing it here does not change documents already created.
               </p>
             </div>
           </Panel>

@@ -221,6 +221,14 @@ export function PaperView(props: Props) {
             </dt>
             <dd>{formatUsd(doc.tax_amount)}</dd>
           </div>
+          {doc.surcharge_percent > 0 ? (
+            <div className="flex justify-between text-[#5b6675]">
+              <dt>Surcharge ({doc.surcharge_percent}%)</dt>
+              <dd data-testid="paper-surcharge">
+                {formatUsd(doc.surcharge_amount)}
+              </dd>
+            </div>
+          ) : null}
           {est ? (
             <>
               <div className="flex justify-between border-t-2 border-[#0a1a2f] pt-1.5 text-base font-bold">
@@ -287,13 +295,10 @@ export function PaperView(props: Props) {
           HOW TO PAY
         </h3>
         <p className="whitespace-pre-line">{settings.payment_instructions}</p>
-        {settings.card_surcharge_enabled ? (
-          <p className="mt-1 text-xs text-[#5b6675]">
-            Card payments are taken through a secure Stripe page and include a{' '}
-            {settings.card_surcharge_percent}% card surcharge, shown as its own
-            line before you pay.
-          </p>
-        ) : null}
+        <p className="mt-1 text-xs text-[#5b6675]">
+          Card payments are taken through a secure Stripe page, for the amounts
+          shown above.
+        </p>
       </section>
       <footer className="mt-6 flex justify-between border-t border-[#d7dde4] pt-2 text-[11px] text-[#5b6675]">
         <span>{settings.company_name}</span>

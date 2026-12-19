@@ -141,6 +141,7 @@ export default async function EstimatePage({
             notes: e.notes,
             terms: e.terms,
             tax_rate: e.tax_rate,
+            surcharge_percent: e.surcharge_percent,
             valid_until: e.valid_until,
             deposit_mode: e.deposit_mode,
             deposit_percent: e.deposit_percent,

@@ -64,6 +64,9 @@ export default async function NewEstimatePage({
               ? sp.customer
               : '',
           tax_rate: settings.default_tax_rate,
+          surcharge_percent: settings.card_surcharge_enabled
+            ? settings.card_surcharge_percent
+            : 0,
           terms: settings.estimate_terms,
           valid_until: addDays(settings.estimate_valid_days),
           deposit_mode: 'percent',

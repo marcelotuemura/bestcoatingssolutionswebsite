@@ -43,12 +43,14 @@ export default async function FakeCheckoutPage({
             <dt>{link.purpose === 'deposit' ? 'Deposit' : 'Payment'}</dt>
             <dd data-testid="fake-amount">{formatUsd(link.amount)}</dd>
           </div>
-          <div className="flex justify-between">
-            <dt>Card surcharge ({link.surcharge_percent}%)</dt>
-            <dd data-testid="fake-surcharge">
-              {formatUsd(link.surcharge_amount)}
-            </dd>
-          </div>
+          {link.surcharge_amount > 0 ? (
+            <div className="flex justify-between">
+              <dt>Card surcharge ({link.surcharge_percent}%)</dt>
+              <dd data-testid="fake-surcharge">
+                {formatUsd(link.surcharge_amount)}
+              </dd>
+            </div>
+          ) : null}
           <div className="flex justify-between border-t border-[#0a1a2f] pt-1 font-semibold">
             <dt>Total</dt>
             <dd data-testid="fake-total">{formatUsd(link.total_charged)}</dd>

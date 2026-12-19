@@ -158,6 +158,7 @@ alter table storage.objects enable row level security;
     'supabase/migrations/20261218120100_media_publication_approve_lock.sql',
     'supabase/migrations/20261218130000_billing_schema.sql',
     'supabase/migrations/20261218130001_billing_rpcs.sql',
+    'supabase/migrations/20261219120000_billing_document_surcharge.sql',
   ];
 
   for (const rel of migrations) {

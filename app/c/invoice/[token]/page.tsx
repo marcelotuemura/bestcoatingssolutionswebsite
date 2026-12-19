@@ -5,7 +5,7 @@ import {
   isBillingDatabaseConfigured,
   withBillingService,
 } from '@/lib/billing/db';
-import { computeSurcharge, formatUsd } from '@/lib/billing/money';
+import { formatUsd } from '@/lib/billing/money';
 import { getInvoiceBundleByToken } from '@/lib/billing/repo';
 import { invoicePayPath } from '@/lib/billing/service';
 import { localDate } from '@/lib/billing/dates';
@@ -27,12 +27,9 @@ export default async function CustomerInvoicePage({
   );
   if (!bundle) notFound();
   const inv = bundle.doc;
-  const s = bundle.settings;
   const open = inv.status === 'sent' || inv.status === 'partially_paid';
   const canPay =
     open && inv.balance_due >= 0.5 && resolveStripeMode() !== 'off';
-  const pct = s.card_surcharge_enabled ? s.card_surcharge_percent : 0;
-  const surcharge = computeSurcharge(inv.balance_due, pct).surcharge;
 
   return (
     <main className="mx-auto max-w-[880px] px-4 py-6">
@@ -83,19 +80,9 @@ export default async function CustomerInvoicePage({
                 Pay the balance by card
               </h2>
               <dl className="mt-2 space-y-0.5 text-sm">
-                <div className="flex justify-between">
+                <div className="flex justify-between font-semibold">
                   <dt>Balance due</dt>
                   <dd>{formatUsd(inv.balance_due)}</dd>
-                </div>
-                {surcharge > 0 ? (
-                  <div className="flex justify-between text-[#5b6675]">
-                    <dt>Card surcharge ({pct}%)</dt>
-                    <dd>{formatUsd(surcharge)}</dd>
-                  </div>
-                ) : null}
-                <div className="flex justify-between border-t border-[#0a1a2f] pt-1 font-semibold">
-                  <dt>You pay</dt>
-                  <dd>{formatUsd(inv.balance_due + surcharge)}</dd>
                 </div>
               </dl>
               <a
@@ -103,7 +90,7 @@ export default async function CustomerInvoicePage({
                 className="mt-3 inline-block bg-[#0a1a2f] px-4 py-2 text-sm font-semibold text-white hover:bg-[#163254]"
                 data-testid="pay-balance"
               >
-                Pay {formatUsd(inv.balance_due + surcharge)}
+                Pay {formatUsd(inv.balance_due)}
               </a>
             </div>
             <form
@@ -115,7 +102,7 @@ export default async function CustomerInvoicePage({
                 Pay a different amount
               </h2>
               <label className="block text-xs text-[#5b6675]" htmlFor="amount">
-                Amount (before surcharge)
+                Amount
               </label>
               <input
                 id="amount"
@@ -134,11 +121,8 @@ export default async function CustomerInvoicePage({
             </form>
           </div>
           <p className="mt-3 text-xs text-[#5b6675]">
-            Secure card page by Stripe.
-            {pct
-              ? ` A ${pct}% card surcharge is added and shown before you pay.`
-              : ''}{' '}
-            To avoid it, pay by check, Zelle or transfer (see How to pay).
+            Secure card page by Stripe. You are charged exactly the amount
+            shown.
           </p>
         </section>
       ) : null}

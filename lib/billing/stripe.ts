@@ -36,7 +36,8 @@ export type CheckoutSessionResult = {
 
 /**
  * Stripe-hosted Checkout: card numbers never touch this server.
- * The surcharge is its own line so the customer sees it before paying.
+ * One line for the amount due. Any card surcharge is already a line on the
+ * estimate or invoice and inside its total, so nothing is added here.
  */
 export async function createCheckoutSession(
   input: CheckoutInput,
@@ -73,29 +74,12 @@ export async function createCheckoutSession(
       },
     },
   ];
-  if (input.link.surcharge_amount > 0) {
-    lineItems.push({
-      quantity: 1,
-      price_data: {
-        currency: 'usd',
-        unit_amount: toCents(input.link.surcharge_amount),
-        product_data: {
-          name: `Card surcharge (${input.link.surcharge_percent}%)`,
-          description:
-            'Added for card payments. Pay by check, Zelle or bank transfer to avoid it.',
-        },
-      },
-    });
-  }
-
   const expiresAt = new Date(Date.now() + 23 * 3600 * 1000);
   const session = await stripe().checkout.sessions.create(
     {
       mode: 'payment',
-      // Card only: the surcharge applies to card payments. Link is switched
-      // off because it can pay from a bank account (or Klarna) and would
-      // still carry the card surcharge. Apple Pay / Google Pay stay: they are
-      // always card-funded.
+      // Card only, with Link off (it can pay from a bank account or Klarna).
+      // Apple Pay / Google Pay stay: they are always card-funded.
       allowed_payment_method_types: ['card'],
       wallet_options: { link: { display: 'never' } },
       line_items: lineItems,

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   computeDeposit,
-  computeSurcharge,
   computeTotals,
   formatUsd,
   toCents,
@@ -20,8 +19,26 @@ describe('billing money', () => {
       subtotal: 300,
       taxableSubtotal: 100,
       taxAmount: 7,
+      surchargeAmount: 0,
       total: 307,
     });
+  });
+
+  it('adds the surcharge line after tax: (subtotal + tax) x %', () => {
+    const lines = [
+      { quantity: 2, unitPrice: 50, taxable: true },
+      { quantity: 4, unitPrice: 50, taxable: false },
+    ];
+    const t = computeTotals(lines, 7, 3);
+    expect(t.surchargeAmount).toBe(9.21);
+    expect(t.total).toBe(316.21);
+    expect(toCents(t.total)).toBe(31621);
+    // 50% deposit of the surcharged total, rounded like Postgres.
+    expect(computeDeposit(t.total, 'percent', 50, null)).toBe(158.11);
+    // 0% removes it.
+    expect(computeTotals(lines, 7, 0).total).toBe(307);
+    // Edited per document, e.g. 2.5%.
+    expect(computeTotals(lines, 7, 2.5).surchargeAmount).toBe(7.68);
   });
 
   it('computes the 50% default deposit and fixed deposits capped at total', () => {
@@ -29,17 +46,6 @@ describe('billing money', () => {
     expect(computeDeposit(307, 'percent', 35, null)).toBe(107.45);
     expect(computeDeposit(307, 'fixed', 0, 500)).toBe(307);
     expect(computeDeposit(307, 'percent', 0, null)).toBe(0);
-  });
-
-  it('adds a 3% card surcharge as its own amount', () => {
-    expect(computeSurcharge(153.5, 3)).toEqual({
-      amount: 153.5,
-      surchargePercent: 3,
-      surcharge: 4.61,
-      totalCharged: 158.11,
-    });
-    expect(toCents(158.11)).toBe(15811);
-    expect(computeSurcharge(1000, 0).totalCharged).toBe(1000);
   });
 
   it('formats US dollars', () => {
