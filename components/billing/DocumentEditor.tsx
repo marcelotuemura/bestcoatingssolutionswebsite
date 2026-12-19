@@ -14,6 +14,7 @@ import {
   formatUsd,
 } from '@/lib/billing/money';
 import type { Craft, Customer, LineItem } from '@/lib/billing/types';
+import { CustomerPicker } from '@/components/billing/CustomerPicker';
 
 const inputCls =
   'w-full border border-[#cbd3dc] bg-white px-2 py-1.5 text-sm text-[#0a1a2f] focus:border-[#0066cc] focus:outline-none';
@@ -78,6 +79,15 @@ export function DocumentEditor({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [customerId, setCustomerId] = useState(initial.customer_id ?? '');
+  const [customer, setCustomer] = useState<Customer | null>(
+    () =>
+      (customers.find((c) => c.id === initial.customer_id) as
+        Customer | undefined) ?? null,
+  );
+  const [craftList, setCraftList] = useState<Craft[]>(() =>
+    crafts.filter((c) => c.customer_id === initial.customer_id),
+  );
+  const [reuseNote, setReuseNote] = useState<string | null>(null);
   const [craftId, setCraftId] = useState(initial.craft_id ?? '');
   const [title, setTitle] = useState(initial.title ?? '');
   const [notes, setNotes] = useState(initial.notes ?? '');
@@ -114,7 +124,8 @@ export function DocumentEditor({
       : [newRow()],
   );
 
-  const customerCrafts = crafts.filter((c) => c.customer_id === customerId);
+  const customerCrafts = craftList;
+  const selectedCraft = craftList.find((c) => c.id === craftId) ?? null;
   const totals = useMemo(
     () =>
       computeTotals(
@@ -213,26 +224,37 @@ export function DocumentEditor({
     >
       <div className="grid gap-3 border-b border-[#e3e7ec] p-4 md:grid-cols-4">
         <div className="md:col-span-2">
-          <label className={labelCls} htmlFor="customer">
-            Customer
-          </label>
-          <select
-            id="customer"
-            className={inputCls}
-            value={customerId}
-            onChange={(e) => {
-              setCustomerId(e.target.value);
+          <CustomerPicker
+            kind={kind}
+            selected={customer}
+            onSelect={(picked) => {
               setCraftId('');
+              setReuseNote(null);
+              if (!picked) {
+                setCustomer(null);
+                setCustomerId('');
+                setCraftList([]);
+                return;
+              }
+              setCustomer(picked.customer);
+              setCustomerId(picked.customer.id);
+              setCraftList(picked.crafts);
+              if (picked.crafts.length === 1) setCraftId(picked.crafts[0]!.id);
+              // Reuse this customer's last tax and surcharge on a new document.
+              if (picked.last && !initial.id) {
+                setTaxRate(String(picked.last.tax_rate));
+                setSurchargePct(String(picked.last.surcharge_percent));
+                setReuseNote(
+                  `Tax ${picked.last.tax_rate}% and surcharge ${picked.last.surcharge_percent}% taken from this customer's last document.`,
+                );
+              }
             }}
-          >
-            <option value="">Choose…</option>
-            {customers.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.display_name}
-                {c.email ? ` — ${c.email}` : ''}
-              </option>
-            ))}
-          </select>
+          />
+          {reuseNote ? (
+            <p className="mt-1 text-xs text-[#5b6675]" data-testid="reuse-note">
+              {reuseNote}
+            </p>
+          ) : null}
         </div>
         <div className="md:col-span-2">
           <label className={labelCls} htmlFor="craft">
@@ -256,6 +278,25 @@ export function DocumentEditor({
               </option>
             ))}
           </select>
+          {selectedCraft ? (
+            <p
+              className="mt-1 text-xs text-[#5b6675]"
+              data-testid="craft-details"
+            >
+              {[
+                [selectedCraft.year, selectedCraft.make, selectedCraft.model]
+                  .filter(Boolean)
+                  .join(' '),
+                selectedCraft.length_ft ? `${selectedCraft.length_ft} ft` : '',
+                selectedCraft.identifier
+                  ? `Reg./HIN ${selectedCraft.identifier}`
+                  : '',
+                selectedCraft.location,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          ) : null}
         </div>
         <div className="md:col-span-2">
           <label className={labelCls} htmlFor="title">

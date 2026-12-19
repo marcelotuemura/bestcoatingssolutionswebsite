@@ -108,6 +108,8 @@ const migrations = [
   'supabase/migrations/20261218130000_billing_schema.sql',
   'supabase/migrations/20261218130001_billing_rpcs.sql',
   'supabase/migrations/20261219120000_billing_document_surcharge.sql',
+  'supabase/migrations/20261219130000_billing_invoice_staff_role.sql',
+  'supabase/migrations/20261219130001_billing_staff_access.sql',
 ];
 
 run(PSQL_CMD, [...PSQL_PREFIX, '-c', `drop database if exists ${DB}`]);

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import {
   BillingShell,
   DbMissing,
+  Flash,
   Panel,
   StatusTag,
   btn,
@@ -18,11 +19,18 @@ import {
 import { formatUsd } from '@/lib/billing/money';
 import { getDashboard, listEstimates, listInvoices } from '@/lib/billing/repo';
 import { localDate, todayLocal } from '@/lib/billing/dates';
+import { listAccessRequests } from '@/lib/billing/access-requests';
+import { AccessRequestsPanel } from '@/components/billing/AccessRequestsPanel';
 
 export const dynamic = 'force-dynamic';
 
-export default async function BillingOverviewPage() {
+export default async function BillingOverviewPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
   const access = await requireBillingPage();
+  const sp = await searchParams;
   if (!isBillingDatabaseConfigured()) {
     return (
       <BillingShell active="overview" title="Billing">
@@ -41,6 +49,10 @@ export default async function BillingOverviewPage() {
         .filter((e) => e.status === 'sent')
         .slice(0, 8),
     }),
+  );
+  const requests = await listAccessRequests(
+    access.actor,
+    access.canManage ? 'pending' : 'all',
   );
   const stripeMode = resolveStripeMode();
   const emailMode = resolveEmailMode();
@@ -63,23 +75,29 @@ export default async function BillingOverviewPage() {
         ) : null
       }
       notice={
-        stripeMode !== 'live' || emailMode !== 'live' ? (
-          <p
-            className="mb-4 border-l-4 border-[#c48a1c] bg-white px-3 py-2 text-sm"
-            data-testid="billing-mode"
-          >
-            {stripeMode === 'off'
-              ? 'Card payments are off until Stripe keys are added. '
-              : stripeMode === 'test' || stripeMode === 'fake'
-                ? 'Card payments are in Stripe test mode — no real money moves. '
+        <>
+          <Flash ok={sp.ok} error={sp.error} />
+          {stripeMode !== 'live' || emailMode !== 'live' ? (
+            <p
+              className="mb-4 border-l-4 border-[#c48a1c] bg-white px-3 py-2 text-sm"
+              data-testid="billing-mode"
+            >
+              {stripeMode === 'off'
+                ? 'Card payments are off until Stripe keys are added. '
+                : stripeMode === 'test' || stripeMode === 'fake'
+                  ? 'Card payments are in Stripe test mode — no real money moves. '
+                  : ''}
+              {emailMode === 'test'
+                ? 'Email is in test mode: messages are logged, not delivered.'
                 : ''}
-            {emailMode === 'test'
-              ? 'Email is in test mode: messages are logged, not delivered.'
-              : ''}
-          </p>
-        ) : null
+            </p>
+          ) : null}
+        </>
       }
     >
+      <div className="mb-5" data-testid="access-requests-panel">
+        <AccessRequestsPanel requests={requests} canDecide={access.canManage} />
+      </div>
       <dl className="mb-5 grid grid-cols-2 border-t border-l border-[#d7dde4] bg-white sm:grid-cols-4">
         {[
           [

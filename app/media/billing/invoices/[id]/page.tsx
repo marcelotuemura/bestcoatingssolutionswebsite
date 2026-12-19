@@ -105,7 +105,7 @@ export default async function InvoicePage({
               {editing ? 'Preview' : 'Edit'}
             </Link>
           ) : null}
-          {access.canManage && (inv.status === 'draft' || open) ? (
+          {access.canEdit && (inv.status === 'draft' || open) ? (
             <form action={sendInvoiceAction}>
               <input type="hidden" name="id" value={inv.id} />
               <button type="submit" className={btn} data-testid="send-invoice">
@@ -213,11 +213,12 @@ export default async function InvoicePage({
                 ) : null}
               </Panel>
             ) : null}
-            {access.canManage && open ? (
+            {access.canEdit && open ? (
               <RecordPaymentPanel
                 documentType="invoice"
                 documentId={inv.id}
                 suggested={inv.balance_due}
+                staffOnly={access.isStaffOnly}
               />
             ) : null}
             <PaymentsPanel

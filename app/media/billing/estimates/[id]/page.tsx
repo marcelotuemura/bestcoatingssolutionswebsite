@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import {
   acceptEstimateStaffAction,
+  convertEstimateToInvoiceAction,
   sendEstimateAction,
   voidEstimateAction,
 } from '@/app/media/billing/actions';
@@ -64,14 +65,19 @@ export default async function EstimatePage({
     const bundle = await getEstimateBundle(c, id);
     if (!bundle) return null;
     const editing = bundle.doc.status === 'draft' && access.canEdit;
+    const inv = await c.query(
+      'select id, number from public.billing_invoices where estimate_id = $1 limit 1',
+      [id],
+    );
     return {
       bundle,
+      invoice: (inv.rows[0] ?? null) as { id: string; number: string } | null,
       customers: editing ? await listCustomers(c) : [],
       crafts: editing ? await listCrafts(c) : [],
     };
   });
   if (!data) notFound();
-  const { bundle, customers, crafts } = data;
+  const { bundle, customers, crafts, invoice } = data;
   const e = bundle.doc;
   const editing = e.status === 'draft' && access.canEdit && sp.view !== 'paper';
   const publicUrl = `${billingBaseUrl()}${estimatePublicPath(e.public_token)}`;
@@ -104,7 +110,30 @@ export default async function EstimatePage({
               {editing ? 'Preview' : 'Edit'}
             </Link>
           ) : null}
-          {access.canManage && (e.status === 'draft' || e.status === 'sent') ? (
+          {invoice ? (
+            <Link
+              href={`/media/billing/invoices/${invoice.id}`}
+              className={btnQuiet}
+              data-testid="open-invoice"
+            >
+              Open invoice {invoice.number}
+            </Link>
+          ) : access.canEdit &&
+            e.status !== 'void' &&
+            e.status !== 'declined' &&
+            e.total > 0 ? (
+            <form action={convertEstimateToInvoiceAction}>
+              <input type="hidden" name="id" value={e.id} />
+              <button
+                type="submit"
+                className={btn}
+                data-testid="convert-to-invoice"
+              >
+                Convert to invoice
+              </button>
+            </form>
+          ) : null}
+          {access.canEdit && (e.status === 'draft' || e.status === 'sent') ? (
             <form action={sendEstimateAction}>
               <input type="hidden" name="id" value={e.id} />
               <button type="submit" className={btn} data-testid="send-estimate">
@@ -176,7 +205,7 @@ export default async function EstimatePage({
                 </p>
               </Panel>
             ) : null}
-            {access.canManage && e.status === 'sent' ? (
+            {access.canEdit && e.status === 'sent' ? (
               <Panel title="Accepted by phone or in person?">
                 <form action={acceptEstimateStaffAction} className="space-y-2">
                   <input type="hidden" name="id" value={e.id} />
@@ -195,13 +224,14 @@ export default async function EstimatePage({
                 </form>
               </Panel>
             ) : null}
-            {access.canManage &&
+            {access.canEdit &&
             (e.status === 'sent' || e.status === 'accepted') &&
             e.deposit_amount - e.deposit_paid > 0 ? (
               <RecordPaymentPanel
                 documentType="estimate"
                 documentId={e.id}
                 suggested={e.deposit_amount - e.deposit_paid}
+                staffOnly={access.isStaffOnly}
               />
             ) : null}
             <PaymentsPanel

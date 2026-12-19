@@ -1,9 +1,9 @@
 {
   "kind": "local_postgres_rbac",
   "liveSupabaseClaimed": false,
-  "database": "media_phase5_8cf071",
-  "startedAt": "2026-12-19T13:14:30.059Z",
-  "finishedAt": "2026-12-19T13:14:30.907Z",
+  "database": "media_phase5_d9255a",
+  "startedAt": "2026-12-19T13:31:08.583Z",
+  "finishedAt": "2026-12-19T13:31:09.555Z",
   "migrationsApplied": [
     "supabase/migrations/20260724190000_media_phase5_schema.sql",
     "supabase/migrations/20260724190001_media_phase5_rls.sql",
@@ -26,7 +26,9 @@
     "supabase/migrations/20261218120100_media_publication_approve_lock.sql",
     "supabase/migrations/20261218130000_billing_schema.sql",
     "supabase/migrations/20261218130001_billing_rpcs.sql",
-    "supabase/migrations/20261219120000_billing_document_surcharge.sql"
+    "supabase/migrations/20261219120000_billing_document_surcharge.sql",
+    "supabase/migrations/20261219130000_billing_invoice_staff_role.sql",
+    "supabase/migrations/20261219130001_billing_staff_access.sql"
   ],
   "passes": [
     "anon_no_assets",
@@ -95,7 +97,18 @@
     "phase1_manual_payment_and_viewer_read",
     "phase1_click_accept_records_and_creates_work_order",
     "phase1_sequential_numbers",
-    "all_phase1_billing_assertions"
+    "all_phase1_billing_assertions",
+    "billing_access_direct_invoice",
+    "billing_access_staff_isolated",
+    "billing_access_staff_payments_no_refunds",
+    "billing_access_managers_see_all",
+    "billing_access_other_roles_denied",
+    "billing_access_search_limited",
+    "billing_access_request_single_use",
+    "billing_access_expiry",
+    "billing_access_denied_request",
+    "billing_access_convert_once",
+    "all_billing_access_assertions"
   ],
   "ok": true,
   "notes": [

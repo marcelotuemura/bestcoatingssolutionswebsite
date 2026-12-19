@@ -214,3 +214,68 @@ ${input.balanceAfter !== null ? `<tr><td style="padding:2px 16px 2px 0;color:#5b
     text,
   };
 }
+
+// ── Customer-access requests (staff → owner/administrators) ───────────────
+
+export const ACCESS_OPERATION_LABEL: Record<string, string> = {
+  create_estimate: 'create one estimate',
+  create_invoice: 'create one invoice',
+  record_payment: 'record one payment',
+};
+
+export function accessRequestEmail(input: {
+  settings: BillingSettings;
+  requesterName: string;
+  customerName: string;
+  customerCity: string;
+  operation: string;
+  note: string;
+  decideUrl: string;
+}): RenderedEmail {
+  const op = ACCESS_OPERATION_LABEL[input.operation] ?? input.operation;
+  const who = `${input.customerName}${input.customerCity ? ` (${input.customerCity})` : ''}`;
+  const html = shell(
+    input.settings,
+    `<p><strong>${escapeHtml(input.requesterName)}</strong> asks for access to customer <strong>${escapeHtml(who)}</strong> to ${escapeHtml(op)}.</p>
+${input.note ? `<p style="border-left:3px solid #cbd3dc;padding-left:10px;color:#5b6675">${escapeHtml(input.note)}</p>` : ''}
+<p style="margin:20px 0 8px">${button(`${input.decideUrl}&a=approve`, 'Approve', true)}${button(`${input.decideUrl}&a=deny`, 'Deny', false)}</p>
+<p style="color:#5b6675;font-size:13px">You will be asked to sign in and confirm. An approval covers this single operation and expires after 24 hours if unused. The link works once and expires in 72 hours. You can also decide under Billing → Pending requests.</p>`,
+  );
+  const text = [
+    `${input.requesterName} asks for access to customer ${who} to ${op}.`,
+    input.note ? `Note: ${input.note}` : '',
+    '',
+    `Approve: ${input.decideUrl}&a=approve`,
+    `Deny: ${input.decideUrl}&a=deny`,
+    '',
+    'You will be asked to sign in and confirm. One approval = one operation, valid 24 hours.',
+  ]
+    .filter((l) => l !== '')
+    .join('\n');
+  return {
+    subject: `Access request: ${input.customerName} — ${op}`,
+    html,
+    text,
+  };
+}
+
+export function accessDecisionEmail(input: {
+  settings: BillingSettings;
+  customerName: string;
+  operation: string;
+  approved: boolean;
+  useUrl: string;
+}): RenderedEmail {
+  const op = ACCESS_OPERATION_LABEL[input.operation] ?? input.operation;
+  const verdict = input.approved ? 'approved' : 'denied';
+  const html = shell(
+    input.settings,
+    `<p>Your request to ${escapeHtml(op)} for <strong>${escapeHtml(input.customerName)}</strong> was <strong>${verdict}</strong>.</p>
+${input.approved ? `<p>It covers one ${escapeHtml(op.replace(/^(create|record) one /, ''))} and expires in 24 hours if unused.</p><p style="margin:20px 0 8px">${button(input.useUrl, 'Open billing', true)}</p>` : ''}`,
+  );
+  return {
+    subject: `Access ${verdict}: ${input.customerName}`,
+    html,
+    text: `Your request to ${op} for ${input.customerName} was ${verdict}.${input.approved ? ` It expires in 24 hours if unused. ${input.useUrl}` : ''}`,
+  };
+}

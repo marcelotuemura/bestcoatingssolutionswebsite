@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { BillingShell, DbMissing } from '@/components/billing/BillingShell';
 import { DocumentEditor } from '@/components/billing/DocumentEditor';
@@ -42,18 +41,6 @@ export default async function NewEstimatePage({
 
   return (
     <BillingShell active="estimates" title="New estimate">
-      {customers.length === 0 ? (
-        <p className="mb-4 text-sm">
-          Add a customer first under{' '}
-          <Link
-            className="text-[#0066cc] underline"
-            href="/media/billing/customers"
-          >
-            Customers
-          </Link>
-          .
-        </p>
-      ) : null}
       <DocumentEditor
         kind="estimate"
         customers={customers}

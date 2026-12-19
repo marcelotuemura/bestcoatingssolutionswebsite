@@ -10,6 +10,13 @@ import {
   sendInvoice,
 } from '@/lib/billing/service';
 import { pickedDateToTimestamp } from '@/lib/billing/dates';
+import {
+  decideAccessRequest,
+  requestCustomerAccess,
+  type AccessOperation,
+} from '@/lib/billing/access-requests';
+import { normalizeRow, normalizeRows } from '@/lib/billing/db';
+import type { Craft, Customer } from '@/lib/billing/types';
 
 /*
  * Every action re-resolves the signed session. Role checks live in the
@@ -346,4 +353,175 @@ export async function refundPaymentAction(form: FormData) {
   }
   revalidatePath('/media/billing', 'layout');
   back(safeReturn, params);
+}
+
+// ── Customer autofill (editor) ────────────────────────────────────────────
+
+export type CustomerSearchRow = {
+  id: string;
+  display_name: string;
+  city: string;
+  accessible: boolean;
+  grant_operations: string[];
+  company_name: string | null;
+  email: string | null;
+  phone: string | null;
+};
+
+export async function searchCustomersAction(
+  query: string,
+): Promise<CustomerSearchRow[]> {
+  const s = await actorOrError();
+  if ('error' in s) return [];
+  try {
+    return await withBillingActor(s.actor, async (client) => {
+      const res = await client.query(
+        'select * from public.billing_search_customers($1, 12)',
+        [query.slice(0, 100)],
+      );
+      return res.rows as CustomerSearchRow[];
+    });
+  } catch {
+    return [];
+  }
+}
+
+export type EditorCustomer = {
+  customer: Customer;
+  crafts: Craft[];
+  /** Tax and surcharge from this customer's most recent document. */
+  last: { tax_rate: number; surcharge_percent: number } | null;
+};
+
+/** Only returns customers the database lets this person see (RLS). */
+export async function customerForEditorAction(
+  id: string,
+): Promise<EditorCustomer | null> {
+  const s = await actorOrError();
+  if ('error' in s) return null;
+  try {
+    return await withBillingActor(s.actor, async (client) => {
+      const c = await client.query(
+        'select * from public.billing_customers where id = $1 and archived_at is null',
+        [id],
+      );
+      if (!c.rows[0]) return null;
+      const crafts = await client.query(
+        'select * from public.billing_crafts where customer_id = $1 and archived_at is null order by created_at',
+        [id],
+      );
+      const last = await client.query(
+        `select tax_rate, surcharge_percent from (
+           select tax_rate, surcharge_percent, created_at from public.billing_invoices where customer_id = $1
+           union all
+           select tax_rate, surcharge_percent, created_at from public.billing_estimates where customer_id = $1
+         ) d order by created_at desc limit 1`,
+        [id],
+      );
+      return {
+        customer: normalizeRow<Customer>(c.rows[0]),
+        crafts: normalizeRows<Craft>(crafts.rows),
+        last: last.rows[0]
+          ? {
+              tax_rate: Number(last.rows[0].tax_rate),
+              surcharge_percent: Number(last.rows[0].surcharge_percent),
+            }
+          : null,
+      };
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** New customer typed into the editor: saved for next time. */
+export async function createCustomerInlineAction(
+  input: Record<string, string>,
+): Promise<Result> {
+  const payload: Record<string, string> = {};
+  for (const f of CUSTOMER_FIELDS) payload[f] = (input[f] ?? '').trim();
+  const r = await rpc<{ id: string }>(
+    'select * from public.billing_save_customer($1)',
+    [JSON.stringify(payload)],
+  );
+  if (!r.ok) return r;
+  revalidatePath('/media/billing', 'layout');
+  return { ok: true, id: r.row.id };
+}
+
+// ── Customer-access requests ──────────────────────────────────────────────
+
+const OPERATIONS: readonly AccessOperation[] = [
+  'create_estimate',
+  'create_invoice',
+  'record_payment',
+];
+
+export async function requestCustomerAccessAction(input: {
+  customerId: string;
+  operation: string;
+  note: string;
+}): Promise<Result> {
+  const s = await actorOrError();
+  if ('error' in s) return { ok: false, error: s.error ?? 'Not signed in.' };
+  const op = OPERATIONS.find((o) => o === input.operation);
+  if (!op) return { ok: false, error: 'Unknown operation.' };
+  try {
+    const r = await requestCustomerAccess(
+      s.actor,
+      input.customerId,
+      op,
+      input.note.slice(0, 500),
+    );
+    revalidatePath('/media/billing', 'layout');
+    return {
+      ok: true,
+      id: r.id,
+      message:
+        r.emailed > 0
+          ? 'Request sent. The owner and administrators were emailed; you will get an email with the answer.'
+          : 'Request is waiting for the owner or an administrator.',
+    };
+  } catch (error) {
+    return { ok: false, error: billingErrorMessage(error) };
+  }
+}
+
+export async function decideAccessRequestAction(form: FormData) {
+  const s = await actorOrError();
+  if ('error' in s)
+    back('/media/billing', { error: s.error ?? 'Not signed in.' });
+  const approve = str(form, 'decision') === 'approve';
+  const token = str(form, 'token');
+  const returnTo = '/media/billing';
+  try {
+    const r = await decideAccessRequest(s.actor, {
+      id: token ? undefined : str(form, 'id'),
+      token: token || undefined,
+      approve,
+    });
+    revalidatePath('/media/billing', 'layout');
+    back(returnTo, {
+      ok: `Request ${r.status} for ${r.customerName}. The requester was notified.`,
+    });
+  } catch (error) {
+    if ((error as { digest?: string })?.digest?.startsWith('NEXT_REDIRECT'))
+      throw error;
+    back(returnTo, { error: billingErrorMessage(error) });
+  }
+}
+
+// ── Estimate → invoice in one click ───────────────────────────────────────
+
+export async function convertEstimateToInvoiceAction(form: FormData) {
+  const id = str(form, 'id');
+  const r = await rpc<{ id: string; number: string }>(
+    'select * from public.billing_convert_estimate_to_invoice($1)',
+    [id],
+  );
+  revalidatePath('/media/billing', 'layout');
+  if (!r.ok) back(`/media/billing/estimates/${id}`, { error: r.error });
+  back(`/media/billing/invoices/${r.row.id}`, {
+    ok: `Invoice ${r.row.number} created from the estimate. Any deposit is credited.`,
+  });
 }

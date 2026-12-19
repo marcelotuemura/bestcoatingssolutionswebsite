@@ -326,3 +326,238 @@ test('billing: customer links reject bad tokens', async ({ request }) => {
   const robots = await (await request.get('/robots.txt')).text();
   expect(robots).toMatch(/Disallow:\s*\/c\//);
 });
+
+// ── Invoice staff: own documents only, per-operation access requests ──────
+
+const SESSION_SECRET =
+  process.env.MEDIA_INTELLIGENCE_SESSION_SECRET ??
+  'e2e-media-session-secret-32ch!';
+const SHOTS = process.env.BILLING_SHOTS_DIR;
+
+async function shot(page: Page, name: string) {
+  if (SHOTS)
+    await page.screenshot({
+      path: path.join(SHOTS, `${name}.png`),
+      fullPage: true,
+    });
+}
+
+/** Signed session for a billing-only user (same format the app issues). */
+async function staffToken(id: string): Promise<string> {
+  const { createHmac, randomBytes } = await import('node:crypto');
+  const now = Math.floor(Date.now() / 1000);
+  const body = Buffer.from(
+    JSON.stringify({
+      id,
+      role: 'invoice_staff',
+      roles: ['invoice_staff'],
+      iat: now,
+      exp: now + 3600,
+      nonce: randomBytes(12).toString('hex'),
+    }),
+    'utf8',
+  ).toString('base64url');
+  const sig = createHmac('sha256', SESSION_SECRET)
+    .update(body)
+    .digest('base64url');
+  return `${body}.${sig}`;
+}
+
+async function findMailBySubject(
+  subjectStart: string,
+  after: number,
+): Promise<OutboxMail> {
+  for (let i = 0; i < 20; i++) {
+    const files = await readdir(OUTBOX).catch(() => [] as string[]);
+    for (const f of files
+      .filter((x) => x.endsWith('.json'))
+      .sort()
+      .reverse()) {
+      const full = path.join(OUTBOX, f);
+      const { mtimeMs } = await import('node:fs/promises').then((m) =>
+        m.stat(full),
+      );
+      if (mtimeMs < after) continue;
+      const m = JSON.parse(await readFile(full, 'utf8')) as OutboxMail;
+      if (m.subject.startsWith(subjectStart)) return m;
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`No test-mode email "${subjectStart}" in ${OUTBOX}`);
+}
+
+async function fillOneLine(
+  page: Page,
+  kind: 'estimate' | 'invoice',
+  price: string,
+) {
+  const editor = page.getByTestId(`${kind}-editor`);
+  await editor.locator('#title').fill(`Staff ${kind}`);
+  await editor.getByLabel('Line 1 description').fill('Gelcoat repair');
+  await editor.getByLabel('Line 1 quantity').fill('2');
+  await editor.getByLabel('Line 1 price').fill(price);
+  await editor.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page).toHaveURL(
+    new RegExp(`/media/billing/${kind}s/[0-9a-f-]{36}`),
+  );
+  return page.url().split('/').pop()!.split('?')[0]!;
+}
+
+test('billing: invoice staff sees own work only, asks for access, approver approves by email link', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(180_000);
+  const stamp = Date.now();
+  const ownerCustomer = `Marina Owner ${stamp}`;
+
+  // Owner adds a customer and an invoice the staff member must not see.
+  await login(page);
+  const ownerCustomerId = await addCustomer(
+    page,
+    ownerCustomer,
+    `marina.${stamp}@example.test`,
+  );
+  await page.goto(`/media/billing/invoices/new?customer=${ownerCustomerId}`);
+  const ownerInvoiceId = await fillOneLine(page, 'invoice', '75');
+
+  // Staff session (billing only).
+  const staff = await browser.newContext({ baseURL });
+  const url = new URL(baseURL!);
+  await staff.addCookies([
+    {
+      name: 'bcs_media_session',
+      value: await staffToken(`staff-e2e-${stamp}`),
+      domain: url.hostname,
+      path: '/media',
+    },
+  ]);
+  const sp = await staff.newPage();
+
+  // Media pages send billing-only users to billing.
+  await sp.goto('/media');
+  await expect(sp).toHaveURL(/\/media\/billing$/);
+  // Direct URL to someone else's invoice: not found.
+  const res = await sp.goto(`/media/billing/invoices/${ownerInvoiceId}`);
+  expect(res?.status()).toBe(404);
+  const pdf = await sp.request.get(
+    `/media/billing/invoices/${ownerInvoiceId}/pdf`,
+  );
+  expect(pdf.status()).toBe(404);
+  await sp.goto('/media/billing/invoices');
+  await expect(sp.locator('body')).not.toContainText(ownerCustomer);
+  await sp.goto('/media/billing/customers');
+  await expect(sp.locator('body')).not.toContainText(ownerCustomer);
+
+  // Search shows the other customer's name only, with "Request access".
+  await sp.goto('/media/billing/invoices/new');
+  await sp.getByTestId('customer-search').fill(`Marina Owner ${stamp}`);
+  const results = sp.getByTestId('customer-results');
+  await expect(results).toContainText(ownerCustomer);
+  await expect(results).not.toContainText(`marina.${stamp}@example.test`);
+  await expect(results).not.toContainText('954-555-0142');
+  // Searching by the phone number finds nothing for a customer they do not own.
+  await shot(sp, 'access-1-staff-search-limited');
+  await results.getByRole('button', { name: 'Request access' }).click();
+  await sp
+    .locator('#access-note')
+    .fill('Customer called, needs bottom paint quote');
+  const before = Date.now() - 1000;
+  await sp.getByTestId('send-access-request').click();
+  await expect(sp.getByTestId('access-request-sent')).toContainText('Request');
+  await shot(sp, 'access-2-staff-request-sent');
+
+  // Email to approvers with Approve / Deny links.
+  const mail = await findMailBySubject(
+    `Access request: ${ownerCustomer}`,
+    before,
+  );
+  expect(mail.text).toContain('Customer called, needs bottom paint quote');
+  const approveUrl = linkAfter(mail.text, 'Approve:');
+  expect(linkAfter(mail.text, 'Deny:')).toContain('a=deny');
+
+  // Staff cannot use the approval link.
+  await sp.goto(approveUrl);
+  await expect(sp.getByTestId('decide-forbidden')).toBeVisible();
+
+  // Owner sees it in Pending requests, opens the email link, confirms.
+  await page.goto('/media/billing');
+  await expect(page.getByTestId('access-requests')).toContainText(
+    ownerCustomer,
+  );
+  await shot(page, 'access-3-owner-pending-requests');
+  await page.goto(approveUrl);
+  await expect(page.getByTestId('decide-summary')).toContainText(ownerCustomer);
+  await shot(page, 'access-4-owner-confirm-from-email');
+  await page.getByTestId('confirm-decision').click();
+  await expect(page.getByTestId('flash-ok')).toContainText('approved');
+  // The same link cannot be used again.
+  await page.goto(approveUrl);
+  await expect(page.getByTestId('decide-closed')).toBeVisible();
+
+  // Staff: one invoice for that customer, then the approval is used up.
+  await sp.goto('/media/billing');
+  await expect(sp.getByTestId('request-status').first()).toHaveText('approved');
+  await shot(sp, 'access-5-staff-approved');
+  await sp.goto('/media/billing/invoices/new');
+  await sp.getByTestId('customer-search').fill(`Marina Owner ${stamp}`);
+  await sp
+    .getByTestId('customer-results')
+    .getByRole('button', { name: new RegExp(`^${ownerCustomer}`) })
+    .click();
+  await expect(sp.getByTestId('customer-card-name')).toHaveText(ownerCustomer);
+  const staffInvoiceId = await fillOneLine(sp, 'invoice', '60');
+  await expect(sp.getByTestId('invoice-editor')).toBeVisible();
+  await sp.goto('/media/billing/invoices/new');
+  await sp.getByTestId('customer-search').fill(`Marina Owner ${stamp}`);
+  await expect(
+    sp
+      .getByTestId('customer-results')
+      .getByRole('button', { name: 'Request access' }),
+  ).toBeVisible();
+  await sp.goto('/media/billing');
+  await expect(sp.getByTestId('request-status').first()).toHaveText('used');
+
+  // Staff: send own invoice, record a Zelle payment; no refund control.
+  await sp.goto(`/media/billing/invoices/${staffInvoiceId}?view=paper`);
+  await sp.getByTestId('send-invoice').click();
+  await expect(sp.getByTestId('status').first()).toHaveText('sent');
+  await expect(sp.locator('#pay-method option')).toHaveText([
+    'Check',
+    'Zelle',
+    'Cash',
+  ]);
+  await sp.locator('#pay-method').selectOption('zelle');
+  await sp.locator('#pay-amount').fill('20');
+  await sp.getByRole('button', { name: /Record payment/ }).click();
+  await expect(sp.getByTestId('payments-table')).toContainText('Zelle');
+  await expect(sp.getByRole('button', { name: /refund/i })).toHaveCount(0);
+  await expect(sp.getByRole('button', { name: 'Void invoice' })).toHaveCount(0);
+
+  // Staff: new customer typed into the editor is saved; estimate → invoice.
+  await sp.goto('/media/billing/estimates/new');
+  await sp.getByTestId('customer-search').fill(`Staff Walk-in ${stamp}`);
+  await sp.getByRole('button', { name: /New customer/ }).click();
+  await sp.locator('#new-phone').fill('786-555-0199');
+  await sp.getByRole('button', { name: 'Save customer' }).click();
+  await expect(sp.getByTestId('customer-card-name')).toHaveText(
+    `Staff Walk-in ${stamp}`,
+  );
+  const estId = await fillOneLine(sp, 'estimate', '100');
+  await sp.goto(`/media/billing/estimates/${estId}?view=paper`);
+  await sp.getByTestId('convert-to-invoice').click();
+  await expect(sp).toHaveURL(/\/media\/billing\/invoices\/[0-9a-f-]{36}/);
+  await expect(sp.getByTestId('flash-ok')).toContainText(
+    'created from the estimate',
+  );
+  await shot(sp, 'access-6-staff-converted-invoice');
+  await sp.goto(`/media/billing/estimates/${estId}`);
+  await expect(sp.getByTestId('open-invoice')).toBeVisible();
+  await expect(sp.getByTestId('convert-to-invoice')).toHaveCount(0);
+
+  // Owner sees the staff member's documents.
+  await page.goto(`/media/billing/invoices/${staffInvoiceId}`);
+  await expect(page.getByTestId('status').first()).toHaveText('partially paid');
+  await staff.close();
+});

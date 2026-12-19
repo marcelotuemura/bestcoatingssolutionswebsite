@@ -56,7 +56,7 @@ begin
     (viewer1, 'p1viewer@example.test', 'P1 Viewer', true)
   on conflict (id) do update set is_active = true, archived_at = null;
   insert into public.media_user_roles (user_id, role, assigned_by) values
-    (owner1, 'owner', owner1), (editor1, 'editor', owner1), (viewer1, 'viewer', owner1)
+    (owner1, 'owner', owner1), (editor1, 'invoice_staff', owner1), (viewer1, 'viewer', owner1)
   on conflict (user_id, role) do update set revoked_at = null;
 
   -- ── Viewer: read-only ───────────────────────────────────────────────────
@@ -76,8 +76,9 @@ begin
   update public.billing_settings set default_tax_rate = 0 where id = 1;
   get diagnostics n = row_count;
   if n <> 0 then reset role; raise exception 'FAIL: viewer updated settings directly'; end if;
+  -- Viewer has no billing role: nothing billing is readable.
   select count(*) into n from public.billing_settings;
-  if n <> 1 then reset role; raise exception 'FAIL: viewer should read settings'; end if;
+  if n <> 0 then reset role; raise exception 'FAIL: viewer should not read billing settings'; end if;
   reset role;
   raise notice 'PASS: phase1_viewer_read_only';
 
@@ -136,12 +137,12 @@ begin
   est := public.billing_save_estimate(jsonb_build_object(
     'id', est.id, 'customer_id', cust.id, 'craft_id', boat.id, 'surcharge_percent', 3));
   if est.total <> 316.21 then reset role; raise exception 'FAIL: surcharge back to 3%% total %', est.total; end if;
-  -- Editor cannot send or record payments
-  perform test_helpers.expect_denied(format($q$select public.billing_mark_estimate_sent('%s')$q$, est.id),
-    'editor send estimate');
+  -- Invoice staff cannot void, or record wire/card payments
+  perform test_helpers.expect_denied(format($q$select public.billing_void_estimate('%s')$q$, est.id),
+    'staff void estimate');
   perform test_helpers.expect_denied(format(
-    $q$select public.billing_record_payment('{"estimate_id":"%s","amount":10,"method":"cash"}'::jsonb)$q$, est.id),
-    'editor record payment');
+    $q$select public.billing_record_payment('{"estimate_id":"%s","amount":10,"method":"wire"}'::jsonb)$q$, est.id),
+    'staff record wire payment');
   -- Customer-facing accept is service-only
   perform test_helpers.expect_denied(format(
     $q$select public.billing_accept_estimate_public('%s','Jane Boater','1.2.3.4')$q$, est.public_token),
@@ -262,11 +263,17 @@ begin
   reset role;
   select * into inv from public.billing_invoices where id = inv.id;
   if inv.status <> 'paid' then raise exception 'FAIL: manual payment status %', inv.status; end if;
+  -- The staff member who created the invoice sees its payments; a viewer does not.
+  perform test_helpers.as_staff(editor1);
+  set local role authenticated;
+  select count(*) into n from public.billing_payments where invoice_id = inv.id;
+  reset role;
+  if n <> 3 then raise exception 'FAIL: creator sees % payments', n; end if;
   perform test_helpers.as_staff(viewer1);
   set local role authenticated;
   select count(*) into n from public.billing_payments where invoice_id = inv.id;
   reset role;
-  if n <> 3 then raise exception 'FAIL: viewer sees % payments', n; end if;
+  if n <> 0 then raise exception 'FAIL: viewer sees % payments', n; end if;
   raise notice 'PASS: phase1_manual_payment_and_viewer_read';
 
   -- ── Click-accept path (customer types name) creates work order ─────────

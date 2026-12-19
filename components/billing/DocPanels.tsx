@@ -125,10 +125,13 @@ export function RecordPaymentPanel({
   documentType,
   documentId,
   suggested,
+  staffOnly = false,
 }: {
   readonly documentType: 'estimate' | 'invoice';
   readonly documentId: string;
   readonly suggested: number;
+  /** Invoice staff may record cash, check and Zelle only (enforced in DB). */
+  readonly staffOnly?: boolean;
 }) {
   return (
     <Panel
@@ -166,11 +169,19 @@ export function RecordPaymentPanel({
           >
             <option value="check">Check</option>
             <option value="zelle">Zelle</option>
-            <option value="ach">ACH / bank transfer</option>
-            <option value="wire">Wire</option>
+            {staffOnly ? null : (
+              <>
+                <option value="ach">ACH / bank transfer</option>
+                <option value="wire">Wire</option>
+              </>
+            )}
             <option value="cash">Cash</option>
-            <option value="card_manual">Card (terminal)</option>
-            <option value="other">Other</option>
+            {staffOnly ? null : (
+              <>
+                <option value="card_manual">Card (terminal)</option>
+                <option value="other">Other</option>
+              </>
+            )}
           </select>
         </div>
         <div>
