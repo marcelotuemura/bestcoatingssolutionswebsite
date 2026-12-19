@@ -8,6 +8,7 @@ import {
 import { computeSurcharge, formatUsd } from '@/lib/billing/money';
 import { getInvoiceBundleByToken } from '@/lib/billing/repo';
 import { invoicePayPath } from '@/lib/billing/service';
+import { localDate } from '@/lib/billing/dates';
 
 export const dynamic = 'force-dynamic';
 
@@ -66,7 +67,7 @@ export default async function CustomerInvoicePage({
           className="mb-4 border-l-4 border-[#1f6f3f] bg-white px-3 py-2 text-sm"
           data-testid="invoice-paid-banner"
         >
-          Paid in full{inv.paid_at ? ` on ${inv.paid_at.slice(0, 10)}` : ''}.
+          Paid in full{inv.paid_at ? ` on ${localDate(inv.paid_at)}` : ''}.
           Thank you.
         </p>
       ) : null}

@@ -30,6 +30,7 @@ import {
   listInvoices,
   listWorkOrders,
 } from '@/lib/billing/repo';
+import { localDate } from '@/lib/billing/dates';
 
 export const dynamic = 'force-dynamic';
 
@@ -386,7 +387,7 @@ export default async function CustomerPage({
                   <td className={`${td} text-right`}>
                     {r.a === null ? '' : formatUsd(r.a)}
                   </td>
-                  <td className={td}>{r.d.slice(0, 10)}</td>
+                  <td className={td}>{localDate(r.d)}</td>
                 </tr>
               ))}
           </tbody>

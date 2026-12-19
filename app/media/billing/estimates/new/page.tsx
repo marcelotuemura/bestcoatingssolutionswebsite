@@ -8,13 +8,12 @@ import {
   withBillingActor,
 } from '@/lib/billing/db';
 import { getSettings, listCrafts, listCustomers } from '@/lib/billing/repo';
+import { todayLocal } from '@/lib/billing/dates';
 
 export const dynamic = 'force-dynamic';
 
 function addDays(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
+  return todayLocal(days);
 }
 
 export default async function NewEstimatePage({

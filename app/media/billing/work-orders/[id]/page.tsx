@@ -21,6 +21,7 @@ import {
   withBillingActor,
 } from '@/lib/billing/db';
 import { getWorkOrder } from '@/lib/billing/repo';
+import { localDate } from '@/lib/billing/dates';
 
 export const dynamic = 'force-dynamic';
 
@@ -177,12 +178,12 @@ export default async function WorkOrderPage({
             </div>
             <div className="flex justify-between">
               <dt className="text-[#5b6675]">Opened</dt>
-              <dd>{w.created_at.slice(0, 10)}</dd>
+              <dd>{localDate(w.created_at)}</dd>
             </div>
             {w.completed_at ? (
               <div className="flex justify-between">
                 <dt className="text-[#5b6675]">Completed</dt>
-                <dd>{w.completed_at.slice(0, 10)}</dd>
+                <dd>{localDate(w.completed_at)}</dd>
               </div>
             ) : null}
           </dl>

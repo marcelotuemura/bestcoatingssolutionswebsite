@@ -17,6 +17,7 @@ import {
 } from '@/lib/billing/db';
 import { formatUsd } from '@/lib/billing/money';
 import { getDashboard, listEstimates, listInvoices } from '@/lib/billing/repo';
+import { localDate, todayLocal } from '@/lib/billing/dates';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,7 +44,7 @@ export default async function BillingOverviewPage() {
   );
   const stripeMode = resolveStripeMode();
   const emailMode = resolveEmailMode();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocal();
 
   return (
     <BillingShell
@@ -174,7 +175,9 @@ export default async function BillingOverviewPage() {
                     </td>
                     <td className={td}>{e.customer_name}</td>
                     <td className={`${td} text-right`}>{formatUsd(e.total)}</td>
-                    <td className={td}>{e.sent_at?.slice(0, 10)}</td>
+                    <td className={td}>
+                      {e.sent_at ? localDate(e.sent_at) : null}
+                    </td>
                   </tr>
                 ))}
               </tbody>

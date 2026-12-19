@@ -7,6 +7,7 @@ import type {
   Estimate,
   Invoice,
 } from '@/lib/billing/types';
+import { localDate } from '@/lib/billing/dates';
 
 /*
  * Plain, table-based emails that render in every mail client. Written in the
@@ -187,7 +188,7 @@ export function receiptEmail(input: {
 ${input.surcharge > 0 ? `<tr><td style="padding:2px 16px 2px 0;color:#5b6675">Card surcharge (${input.surchargePercent}%)</td><td>${formatUsd(input.surcharge)}</td></tr>` : ''}
 <tr><td style="padding:2px 16px 2px 0;color:#5b6675">Total charged</td><td style="font-weight:700">${formatUsd(total)}</td></tr>
 ${input.balanceAfter !== null ? `<tr><td style="padding:2px 16px 2px 0;color:#5b6675">Remaining balance</td><td>${formatUsd(input.balanceAfter)}</td></tr>` : ''}
-<tr><td style="padding:2px 16px 2px 0;color:#5b6675">Date</td><td>${escapeHtml(input.paidAt.slice(0, 10))}</td></tr>
+<tr><td style="padding:2px 16px 2px 0;color:#5b6675">Date</td><td>${escapeHtml(localDate(input.paidAt))}</td></tr>
 <tr><td style="padding:2px 16px 2px 0;color:#5b6675">Reference</td><td>${escapeHtml(input.reference)}</td></tr>
 </table>
 <p>${button(input.viewUrl, 'View document', false)}</p>`,

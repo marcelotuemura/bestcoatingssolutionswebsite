@@ -14,6 +14,7 @@ import type {
   EmailLogEntry,
   Payment,
 } from '@/lib/billing/types';
+import { localDate, localDateTime } from '@/lib/billing/dates';
 
 const METHOD_LABEL: Record<string, string> = {
   cash: 'Cash',
@@ -61,7 +62,7 @@ export function PaymentsPanel({
                 </div>
                 <div className="flex justify-between gap-2 text-xs text-[#5b6675]">
                   <span>
-                    {p.received_at.slice(0, 10)}
+                    {localDate(p.received_at)}
                     {ref ? ` · ${ref}` : ''}
                   </span>
                   {p.surcharge_amount ? (
@@ -241,7 +242,7 @@ export function ActivityPanel({
                 : ''}
             </span>
             <time className="shrink-0 text-xs text-[#5b6675]">
-              {a.created_at.slice(0, 16).replace('T', ' ')}
+              {localDateTime(a.created_at)}
             </time>
           </li>
         ))}

@@ -9,6 +9,7 @@ import {
 import { computeSurcharge, formatUsd } from '@/lib/billing/money';
 import { getEstimateBundleByToken } from '@/lib/billing/repo';
 import { acceptEstimatePublic, estimatePayPath } from '@/lib/billing/service';
+import { todayLocal } from '@/lib/billing/dates';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,7 +56,7 @@ export default async function CustomerEstimatePage({
     depositDue,
     s.card_surcharge_enabled ? s.card_surcharge_percent : 0,
   ).surcharge;
-  const expired = e.valid_until < new Date().toISOString().slice(0, 10);
+  const expired = e.valid_until < todayLocal();
 
   return (
     <main className="mx-auto max-w-[880px] px-4 py-6">

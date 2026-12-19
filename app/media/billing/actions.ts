@@ -9,6 +9,7 @@ import {
   sendEstimate,
   sendInvoice,
 } from '@/lib/billing/service';
+import { pickedDateToTimestamp } from '@/lib/billing/dates';
 
 /*
  * Every action re-resolves the signed session. Role checks live in the
@@ -312,7 +313,7 @@ export async function recordPaymentAction(form: FormData) {
     method: str(form, 'method'),
     reference: str(form, 'reference'),
     note: str(form, 'note'),
-    received_at: str(form, 'received_at'),
+    received_at: pickedDateToTimestamp(str(form, 'received_at')),
   };
   if (docType === 'estimate') payload.estimate_id = docId;
   else payload.invoice_id = docId;
