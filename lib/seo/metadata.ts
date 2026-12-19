@@ -39,11 +39,20 @@ export function buildRootMetadata(): Metadata {
       siteName: siteConfig.name,
       title: `${siteConfig.name} — Marine & Aviation Coatings`,
       description: siteConfig.description,
+      images: [
+        {
+          url: '/og/bcs-hero-formula-stern.jpg',
+          width: 1200,
+          height: 630,
+          alt: 'Formula stern after refinishing in the Best Coatings Solutions shop',
+        },
+      ],
     },
     twitter: {
       card: 'summary_large_image',
       title: `${siteConfig.name} — Marine & Aviation Coatings`,
       description: siteConfig.description,
+      images: ['/og/bcs-hero-formula-stern.jpg'],
     },
     robots: {
       index: true,

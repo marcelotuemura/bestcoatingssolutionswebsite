@@ -1,3 +1,4 @@
+import { pagePhotos } from '@/config/page-photos';
 import { AboutPage } from '@/components/about/AboutPage';
 import { getAboutContent } from '@/content/about';
 import { getDictionary } from '@/i18n/get-dictionary';
@@ -22,6 +23,7 @@ export async function generateMetadata({
     path: '/about',
     title: content.metaTitle,
     description: content.metaDescription,
+    photo: pagePhotos.about,
   });
 }
 
