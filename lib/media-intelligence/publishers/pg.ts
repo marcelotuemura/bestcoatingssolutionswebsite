@@ -72,6 +72,12 @@ export async function ensurePublicationActor(
   actor: MediaTrustedActor,
 ): Promise<string> {
   const uid = actorIdToUuid(actor.id);
+  // Supabase Auth users already exist in auth.users / media_users and their
+  // roles are managed in media_user_roles. Never create or re-grant rows for
+  // them from here: roles must only come from the database.
+  if (actor.source === 'supabase-auth') {
+    return uid;
+  }
   const email = `${uid}@media.local`;
   await client.query(
     `insert into auth.users (id, email) values ($1::uuid, $2)

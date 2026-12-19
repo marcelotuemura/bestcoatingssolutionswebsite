@@ -21,6 +21,12 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Customer billing pages (estimate / invoice / pay) reached by a secret
+  // token in the URL. Not locale-prefixed; each page validates its token.
+  if (pathname.startsWith('/c/')) {
+    return NextResponse.next();
+  }
+
   // Internal Media Intelligence Platform (DAMS) — not locale-prefixed.
   // Availability + cookie presence are checked here; Server Actions and pages
   // independently verify signed sessions. robots.txt is not access control.

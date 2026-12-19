@@ -6,6 +6,7 @@ import { mediaIntelligenceConfig } from '@/config/media-intelligence';
 
 const nav = [
   { href: '/media', label: 'Dashboard' },
+  { href: '/media/billing', label: 'Billing' },
   { href: '/media/library', label: 'Gallery' },
   { href: '/media/inventory', label: 'Inventory' },
   { href: '/media/upload', label: 'Upload' },

@@ -9,6 +9,8 @@ export const MEDIA_ROLES = [
   'editor',
   'reviewer',
   'viewer',
+  // Billing only: estimates and invoices they create. No media access.
+  'invoice_staff',
 ] as const;
 
 export type MediaAccessRole = (typeof MEDIA_ROLES)[number];
@@ -71,6 +73,7 @@ const ROLE_PERMISSIONS: Record<MediaAccessRole, readonly MediaPermission[]> = {
     'reject',
   ],
   viewer: ['read'],
+  invoice_staff: [],
 };
 
 export function roleHasPermission(

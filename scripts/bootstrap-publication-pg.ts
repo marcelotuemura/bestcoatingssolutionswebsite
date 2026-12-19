@@ -105,6 +105,12 @@ const migrations = [
   'supabase/migrations/20260729143000_media_phase2a_lint_unused_vars.sql',
   'supabase/migrations/20261218120000_media_authz_service_context_fix.sql',
   'supabase/migrations/20261218120100_media_publication_approve_lock.sql',
+  'supabase/migrations/20261218130000_billing_schema.sql',
+  'supabase/migrations/20261218130001_billing_rpcs.sql',
+  'supabase/migrations/20261219120000_billing_document_surcharge.sql',
+  'supabase/migrations/20261219130000_billing_invoice_staff_role.sql',
+  'supabase/migrations/20261219130001_billing_staff_access.sql',
+  'supabase/migrations/20261219140000_billing_labor_supplies.sql',
 ];
 
 run(PSQL_CMD, [...PSQL_PREFIX, '-c', `drop database if exists ${DB}`]);

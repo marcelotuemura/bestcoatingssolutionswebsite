@@ -1,7 +1,13 @@
+import os from 'node:os';
+import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = Number(process.env.PORT ?? 3000);
 const baseURL = `http://127.0.0.1:${PORT}`;
+/** Test-mode billing emails are written here (read by billing E2E). */
+const billingOutbox =
+  process.env.BILLING_EMAIL_OUTBOX_DIR ??
+  path.join(os.tmpdir(), `bcs-billing-outbox-e2e-${PORT}`);
 
 /**
  * End-to-end test configuration.
@@ -42,6 +48,13 @@ export default defineConfig({
       // Explicit opt-in only — not a production persistence mechanism.
       MEDIA_GALLERY_STORAGE_MODE: 'local',
       MEDIA_SUPABASE_ENV: 'development',
+      // Billing: never send real email from tests; use the local Stripe
+      // stand-in unless BILLING_E2E_STRIPE=real (Stripe test keys + CLI).
+      BILLING_EMAIL_MODE: 'test',
+      BILLING_EMAIL_OUTBOX_DIR: billingOutbox,
+      BILLING_PUBLIC_BASE_URL: baseURL,
+      BILLING_STRIPE_MODE:
+        process.env.BILLING_E2E_STRIPE === 'real' ? '' : 'fake',
     },
   },
 });
