@@ -13,6 +13,18 @@ metallic blue “BCS” lettering, and the company name.
 
 Preserve untouched masters under `docs/branding/originals/`.
 
+### Transparent export (2026-12-19)
+
+`bcs-logo-official.{webp,png}` and `bcs-logo-header*.{webp,png}` are the same
+artwork with the black background removed, so the mark sits on the site's dark
+navy without a black box. Method: each pixel is "unblended" from black
+(alpha = brightest channel, colour divided by alpha), with a small floor that
+clears the faint hex texture; shown over black it matches the original. Nothing
+in the mark was redrawn. The original on black is kept as
+`docs/branding/originals/bcs-logo-official-on-black.png` and
+`public/brand/bcs-logo-on-black.png` (for social images and light pages, where
+the transparent version would look washed out).
+
 When any official file is present, the header/footer switch from the text
 wordmark to the image automatically (`config/brand-logo.ts`).
 

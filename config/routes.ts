@@ -64,7 +64,7 @@ export const routes = {
   beforeAfter: {
     path: '/before-after',
     labelKey: 'beforeAfter',
-    sitemap: true,
+    sitemap: false,
     changeFrequency: 'weekly',
     priority: 0.7,
     launch: true,
@@ -136,7 +136,7 @@ export const routes = {
   accessibility: {
     path: '/accessibility',
     labelKey: 'accessibility',
-    sitemap: true,
+    sitemap: false,
     changeFrequency: 'yearly',
     priority: 0.2,
     launch: true,

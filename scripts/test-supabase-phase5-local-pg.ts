@@ -7,9 +7,17 @@
  *   pnpm test:supabase:phase5:local
  */
 import { spawnSync } from 'node:child_process';
-import { promises as fs } from 'node:fs';
+import { promises as fs, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
+
+// Local runs without sudo (e.g. macOS Homebrew Postgres): LOCAL_PG_DIRECT=1
+// connects as the `postgres` superuser over TCP instead of `sudo -u postgres`.
+const PSQL_DIRECT = process.env.LOCAL_PG_DIRECT === '1';
+const PSQL_CMD = PSQL_DIRECT ? 'psql' : 'sudo';
+const PSQL_PREFIX = PSQL_DIRECT
+  ? ['-h', process.env.PGHOST?.trim() || '127.0.0.1', '-U', 'postgres']
+  : ['-u', 'postgres', 'psql'];
 
 const ROOT = process.cwd();
 const DB = `media_phase5_${randomBytes(3).toString('hex')}`;
@@ -33,10 +41,8 @@ function run(cmd: string, args: string[], input?: string) {
 }
 
 function psql(sql: string, db = DB) {
-  return run('sudo', [
-    '-u',
-    'postgres',
-    'psql',
+  return run(PSQL_CMD, [
+    ...PSQL_PREFIX,
     '-v',
     'ON_ERROR_STOP=1',
     '-d',
@@ -46,32 +52,22 @@ function psql(sql: string, db = DB) {
   ]);
 }
 
+// SQL files are piped on stdin: under `sudo -u postgres` (CI) the postgres
+// user cannot read files inside the runner's home directory.
 function psqlFile(file: string, db = DB) {
-  return run('sudo', [
-    '-u',
-    'postgres',
-    'psql',
-    '-v',
-    'ON_ERROR_STOP=1',
-    '-d',
-    db,
-    '-f',
-    file,
-  ]);
+  return run(
+    PSQL_CMD,
+    [...PSQL_PREFIX, '-v', 'ON_ERROR_STOP=1', '-d', db],
+    readFileSync(file, 'utf8'),
+  );
 }
 
 async function main() {
   const notices: string[] = [];
   const started = new Date().toISOString();
 
-  run('sudo', [
-    '-u',
-    'postgres',
-    'psql',
-    '-c',
-    `drop database if exists ${DB}`,
-  ]);
-  run('sudo', ['-u', 'postgres', 'psql', '-c', `create database ${DB}`]);
+  run(PSQL_CMD, [...PSQL_PREFIX, '-c', `drop database if exists ${DB}`]);
+  run(PSQL_CMD, [...PSQL_PREFIX, '-c', `create database ${DB}`]);
 
   const bootstrap = `
 create extension if not exists pgcrypto;
@@ -156,6 +152,17 @@ alter table storage.objects enable row level security;
     'supabase/migrations/20260726020003_media_phase7_gallery_rpcs.sql',
     'supabase/migrations/20260726020004_media_phase7_gallery_corrections.sql',
     'supabase/migrations/20260726120000_media_phase7_gallery_durable_storage.sql',
+    'supabase/migrations/20260729030000_media_phase2a_inventory_reviews.sql',
+    'supabase/migrations/20260729143000_media_phase2a_lint_unused_vars.sql',
+    'supabase/migrations/20261218120000_media_authz_service_context_fix.sql',
+    'supabase/migrations/20261218120100_media_publication_approve_lock.sql',
+    'supabase/migrations/20261218130000_billing_schema.sql',
+    'supabase/migrations/20261218130001_billing_rpcs.sql',
+    'supabase/migrations/20261219120000_billing_document_surcharge.sql',
+    'supabase/migrations/20261219130000_billing_invoice_staff_role.sql',
+    'supabase/migrations/20261219130001_billing_staff_access.sql',
+    'supabase/migrations/20261219140000_billing_labor_supplies.sql',
+    'supabase/migrations/20261219150000_billing_advisor_hardening.sql',
   ];
 
   for (const rel of migrations) {
@@ -231,20 +238,15 @@ alter table public.media_gallery_events force row level security;
     path.join(ROOT, 'supabase/tests/phase5_rbac_local.sql'),
     path.join(ROOT, 'supabase/tests/phase6_publications_rls_local.sql'),
     path.join(ROOT, 'supabase/tests/phase7_gallery_rls_local.sql'),
+    path.join(ROOT, 'supabase/tests/phase2a_inventory_reviews_rls_local.sql'),
+    path.join(ROOT, 'supabase/tests/phase0_authz_fixes_local.sql'),
+    path.join(ROOT, 'supabase/tests/phase1_billing_local.sql'),
+    path.join(ROOT, 'supabase/tests/phase1_billing_access_local.sql'),
+    path.join(ROOT, 'supabase/tests/phase1_billing_supplies_local.sql'),
   ];
   const passes: string[] = [];
   for (const testFile of testFiles) {
-    const out = run('sudo', [
-      '-u',
-      'postgres',
-      'psql',
-      '-v',
-      'ON_ERROR_STOP=1',
-      '-d',
-      DB,
-      '-f',
-      testFile,
-    ]);
+    const out = psqlFile(testFile);
     const found = [...out.matchAll(/NOTICE:\s+PASS:\s+(\S+)/g)].map(
       (m) => m[1]!,
     );
@@ -263,7 +265,11 @@ alter table public.media_gallery_events force row level security;
     ok:
       passes.includes('all_local_rbac_assertions') &&
       passes.includes('all_phase6_publication_rls_assertions') &&
-      passes.includes('all_phase7_gallery_rls_assertions'),
+      passes.includes('all_phase7_gallery_rls_assertions') &&
+      passes.includes('all_phase0_authz_fix_assertions') &&
+      passes.includes('all_phase1_billing_assertions') &&
+      passes.includes('all_billing_access_assertions') &&
+      passes.includes('all_billing_supplies_assertions'),
     notes: [
       'Local Postgres with stub auth.uid()/storage — not a live Supabase project.',
       'Auth session, signed URLs, and hosted Storage behavior still require pnpm test:supabase:phase5.',
@@ -276,13 +282,7 @@ alter table public.media_gallery_events force row level security;
   await fs.writeFile(REPORT, `${JSON.stringify(report, null, 2)}\n`);
   console.warn(JSON.stringify(report, null, 2));
 
-  run('sudo', [
-    '-u',
-    'postgres',
-    'psql',
-    '-c',
-    `drop database if exists ${DB}`,
-  ]);
+  run(PSQL_CMD, [...PSQL_PREFIX, '-c', `drop database if exists ${DB}`]);
 
   if (!report.ok) process.exit(1);
 }
@@ -290,13 +290,7 @@ alter table public.media_gallery_events force row level security;
 main().catch(async (error) => {
   console.error(error instanceof Error ? error.message : error);
   try {
-    run('sudo', [
-      '-u',
-      'postgres',
-      'psql',
-      '-c',
-      `drop database if exists ${DB}`,
-    ]);
+    run(PSQL_CMD, [...PSQL_PREFIX, '-c', `drop database if exists ${DB}`]);
   } catch {
     /* ignore */
   }

@@ -1,3 +1,4 @@
+import { pagePhotos } from '@/config/page-photos';
 import { WorkmanshipPage } from '@/components/workmanship/WorkmanshipPage';
 import { getWorkmanshipContent } from '@/content/workmanship';
 import { getDictionary } from '@/i18n/get-dictionary';
@@ -22,6 +23,7 @@ export async function generateMetadata({
     path: '/workmanship',
     title: content.metaTitle,
     description: content.metaDescription,
+    photo: pagePhotos.workmanship,
   });
 }
 

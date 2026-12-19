@@ -1,3 +1,4 @@
+import { servicePhotos } from '@/config/page-photos';
 import { MarineServicePage } from '@/components/services/MarineServicePage';
 import {
   isMarineServiceSlug,
@@ -37,6 +38,7 @@ export async function generateMetadata({
     path: `/services/${slug}`,
     title: content.metaTitle,
     description: content.metaDescription,
+    photo: servicePhotos[slug],
   });
 }
 
@@ -65,6 +67,8 @@ export default async function Page({
     description: content.metaDescription,
     url: `${siteConfig.url}/${locale}${path}`,
     areaServed: siteConfig.serviceArea.range,
+    image: `${siteConfig.url}/og/${servicePhotos[serviceSlug].name}.jpg`,
+    inLanguage: locale,
   });
 
   return (

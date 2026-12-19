@@ -1,20 +1,37 @@
 import { spokenLanguages } from '@/config/languages';
 import { siteConfig } from '@/config/site';
 
+/** Stable node id so Service markup can point at the business. */
+export const BUSINESS_ID = `${siteConfig.url}/#business`;
+
+/**
+ * Business markup. `LocalBusiness` + `ProfessionalService` (a LocalBusiness
+ * subtype) describe a service-area business; `HomeAndConstructionBusiness`
+ * is meant for home builders and trades, so it is not used for boat work.
+ * No street address (not published), no reviews or ratings (none approved),
+ * no opening hours or prices (not confirmed by the owner).
+ */
 export function localBusinessJsonLd(): Record<string, unknown> {
   return {
     '@context': 'https://schema.org',
-    '@type': 'ProfessionalService',
+    '@type': ['LocalBusiness', 'ProfessionalService'],
+    '@id': BUSINESS_ID,
     name: siteConfig.name,
     legalName: siteConfig.legalName,
     description: siteConfig.description,
     url: siteConfig.url,
+    logo: `${siteConfig.url}/brand/bcs-logo-on-black.png`,
+    image: `${siteConfig.url}/og/bcs-hero-formula-stern.jpg`,
     telephone: siteConfig.contact.phoneE164,
     email: siteConfig.contact.email,
-    areaServed: siteConfig.serviceArea.range,
+    areaServed: [
+      { '@type': 'City', name: 'Fort Lauderdale' },
+      { '@type': 'AdministrativeArea', name: siteConfig.serviceArea.range },
+    ],
     knowsLanguage: spokenLanguages.map((language) => language.code),
     address: {
       '@type': 'PostalAddress',
+      addressLocality: 'Fort Lauderdale',
       addressRegion: 'FL',
       addressCountry: 'US',
     },
@@ -58,15 +75,22 @@ export function serviceJsonLd(input: {
   readonly description: string;
   readonly url: string;
   readonly areaServed: string;
+  /** Absolute URL of the page's treated photo. */
+  readonly image?: string;
+  readonly inLanguage?: string;
 }): Record<string, unknown> {
   return {
     '@context': 'https://schema.org',
     '@type': 'Service',
     name: input.name,
+    serviceType: input.name,
     description: input.description,
     url: input.url,
+    ...(input.image ? { image: input.image } : {}),
+    ...(input.inLanguage ? { inLanguage: input.inLanguage } : {}),
     provider: {
-      '@type': 'ProfessionalService',
+      '@type': ['LocalBusiness', 'ProfessionalService'],
+      '@id': BUSINESS_ID,
       name: siteConfig.name,
       url: siteConfig.url,
     },

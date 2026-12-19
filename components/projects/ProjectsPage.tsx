@@ -1,3 +1,4 @@
+import { pagePhotos } from '@/config/page-photos';
 import Link from 'next/link';
 import { CaseStudyFramework } from '@/components/case-study';
 import { ProjectsEmptyState } from '@/components/portfolio/ProjectsEmptyState';
@@ -49,7 +50,13 @@ export function ProjectsPage({
         </Container>
       </Section>
 
-      <PageHero eyebrow={copy.eyebrow} title={copy.title} lead={copy.lead} />
+      <PageHero
+        eyebrow={copy.eyebrow}
+        title={copy.title}
+        lead={copy.lead}
+        photo={pagePhotos.projects}
+        locale={locale}
+      />
 
       <Section id="portfolio">
         <Container>
