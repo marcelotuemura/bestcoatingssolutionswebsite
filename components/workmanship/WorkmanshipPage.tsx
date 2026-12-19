@@ -1,3 +1,4 @@
+import { pagePhotos } from '@/config/page-photos';
 import Link from 'next/link';
 import { routes } from '@/config/routes';
 import { getWorkmanshipContent } from '@/content/workmanship';
@@ -42,6 +43,8 @@ export function WorkmanshipPage({
         eyebrow={content.eyebrow}
         title={content.title}
         lead={content.lead}
+        photo={pagePhotos.workmanship}
+        locale={locale}
       />
 
       <Section>

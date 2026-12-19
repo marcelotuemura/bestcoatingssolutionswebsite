@@ -14,7 +14,7 @@ import {
   ServiceContextLinks,
 } from '@/components/services/ServiceLinks';
 import { InsuranceRepairProcess } from '@/components/services/InsuranceRepairProcess';
-import { marketingPlaceholders } from '@/config/marketing-placeholders';
+import { servicePhotos } from '@/config/page-photos';
 import { routes } from '@/config/routes';
 import type { MarineServiceSlug } from '@/config/marine-services';
 import type { ServicePageContent } from '@/content/marine-services-en';
@@ -59,8 +59,8 @@ export function MarineServicePage({
         eyebrow={content.heroEyebrow}
         title={content.title}
         lead={content.heroLead}
-        imageSrc={marketingPlaceholders.serviceHero.src}
-        imageLabel={dictionary.placeholder.mediaLabel}
+        photo={servicePhotos[slug]}
+        locale={locale}
       />
 
       <ServiceContextLinks locale={locale} dictionary={dictionary} />

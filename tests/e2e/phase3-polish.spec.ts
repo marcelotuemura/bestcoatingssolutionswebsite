@@ -65,7 +65,9 @@ test.describe('Phase 3 polish — consistency audits', () => {
         ).toBeVisible();
       }
 
-      await expect(page.getByText(/Placeholder Image/i).first()).toBeVisible();
+      await expect(
+        page.getByTestId('page-hero-photo').locator('img'),
+      ).toBeVisible();
     }
   });
 
@@ -233,7 +235,7 @@ test.describe('Phase 3 polish — consistency audits', () => {
     }
   });
 
-  test('Spanish CTA and placeholder localization', async ({ page }) => {
+  test('Spanish CTA and photo alt localization', async ({ page }) => {
     await page.goto('/es/services/gelcoat-repair');
     await expect(page.getByTestId('cta-primary-estimate')).toHaveText(
       'Solicitar un estimado',
@@ -247,6 +249,9 @@ test.describe('Phase 3 polish — consistency audits', () => {
         level: 2,
       }),
     ).toBeVisible();
-    await expect(page.getByText(/Imagen provisional/i).first()).toBeVisible();
+    // The hero photo's alt text is in Spanish.
+    await expect(
+      page.getByTestId('page-hero-photo').locator('img'),
+    ).toHaveAttribute('alt', /Gelcoat azul/);
   });
 });

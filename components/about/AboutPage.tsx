@@ -1,3 +1,4 @@
+import { pagePhotoUrl, pagePhotos } from '@/config/page-photos';
 import { getApprovedAboutFacts } from '@/config/about';
 import { getAboutContent } from '@/content/about';
 import { Reveal, RevealItem, RevealStagger } from '@/components/home/Reveal';
@@ -55,6 +56,23 @@ export function AboutPage({
               className="bcs-marine-texture border-border relative flex min-h-[16rem] items-end overflow-hidden rounded-[var(--radius-media)] border p-6 sm:min-h-[22rem] sm:p-8"
               data-testid="about-photo-slot"
             >
+              <picture>
+                <source
+                  srcSet={pagePhotoUrl(pagePhotos.about, 'avif')}
+                  type="image/avif"
+                />
+                {}
+                <img
+                  src={pagePhotoUrl(pagePhotos.about, 'webp')}
+                  alt={pagePhotos.about.alt[locale]}
+                  width={pagePhotos.about.width}
+                  height={pagePhotos.about.height}
+                  loading="lazy"
+                  decoding="async"
+                  className="absolute inset-0 h-full w-full object-cover"
+                  data-testid="about-shop-photo"
+                />
+              </picture>
               <div
                 aria-hidden
                 className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#050d18]/85 via-[#050d18]/30 to-transparent"

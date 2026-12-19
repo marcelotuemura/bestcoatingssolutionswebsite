@@ -118,7 +118,14 @@ test.describe('Phase 3 — Marine, Aviation, Services, Projects', () => {
       await expect(page.locator('#why-choose-bcs')).toBeVisible();
       await expect(page.locator('#faq')).toBeVisible();
       await expect(page.locator('#estimate-cta')).toBeVisible();
-      await expect(page.getByText(/Placeholder Image/i).first()).toBeVisible();
+      // Phase 3: each service page shows its own treated BCS photo.
+      const photo = page.getByTestId('page-hero-photo').locator('img');
+      await expect(photo).toBeVisible();
+      await expect(photo).toHaveAttribute('alt', /\S{5,}/);
+      await expect(photo).toHaveAttribute(
+        'src',
+        /\/images\/home\/bcs-.+\.webp$/,
+      );
     });
   }
 
