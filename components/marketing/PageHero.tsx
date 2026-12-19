@@ -5,6 +5,8 @@ import { Heading } from '@/components/ui/Heading';
 import { Section } from '@/components/ui/Section';
 import { Reveal } from '@/components/home/Reveal';
 import type { ReactNode } from 'react';
+import { pagePhotoUrl, type PagePhoto } from '@/config/page-photos';
+import type { Locale } from '@/i18n/config';
 
 export function PageHero({
   eyebrow,
@@ -13,6 +15,8 @@ export function PageHero({
   badge,
   imageSrc,
   imageLabel,
+  photo,
+  locale,
   children,
 }: {
   readonly eyebrow?: string;
@@ -21,14 +25,18 @@ export function PageHero({
   readonly badge?: ReactNode;
   readonly imageSrc?: string;
   readonly imageLabel?: string;
+  /** Treated BCS photo (AVIF + WebP). Takes precedence over imageSrc. */
+  readonly photo?: PagePhoto;
+  readonly locale?: Locale;
   readonly children?: ReactNode;
 }) {
+  const hasMedia = Boolean(photo || imageSrc);
   return (
     <Section className="pt-10 sm:pt-14" aria-labelledby="page-hero-heading">
       <Container>
         <div
           className={
-            imageSrc
+            hasMedia
               ? 'grid items-center gap-10 lg:grid-cols-2 lg:gap-16'
               : 'max-w-3xl'
           }
@@ -48,7 +56,29 @@ export function PageHero({
             </p>
             {children ? <div className="mt-8">{children}</div> : null}
           </Reveal>
-          {imageSrc ? (
+          {photo ? (
+            <div
+              className="border-border bg-bg-secondary relative aspect-[16/10] overflow-hidden rounded-[var(--radius-media)] border"
+              data-testid="page-hero-photo"
+            >
+              <picture>
+                <source
+                  srcSet={pagePhotoUrl(photo, 'avif')}
+                  type="image/avif"
+                />
+                {}
+                <img
+                  src={pagePhotoUrl(photo, 'webp')}
+                  alt={photo.alt[locale ?? 'en']}
+                  width={photo.width}
+                  height={photo.height}
+                  fetchPriority="high"
+                  decoding="async"
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
+              </picture>
+            </div>
+          ) : imageSrc ? (
             <Reveal className="border-border bg-bg-secondary relative aspect-[16/10] overflow-hidden rounded-[var(--radius-media)] border">
               <Image
                 src={imageSrc}

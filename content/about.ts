@@ -49,7 +49,7 @@ export const aboutContentEn: AboutPageContent = {
   title: 'Meet Marcelo',
   lead: 'Best Coatings Solutions is built on standards you can feel in the finish. Marcelo is the craftsman behind that discipline — bringing decades of refinishing care to every project entrusted to the company.',
   photoNote:
-    'Authentic photography of Marcelo in a workshop or project environment will replace this space when approved. We do not use stock photos to invent a shop floor.',
+    'A Formula hull on stands in the BCS shop tent. A portrait of Marcelo at work will be added when it is ready. We never use stock photos to invent a shop floor.',
   beganTitle: 'Where it began',
   began: [
     "Marcelo's career in professional refinishing began in Japan. There he developed an appreciation for precision, consistency, and respect for the surface in front of him.",
@@ -141,7 +141,7 @@ export const aboutContentEs: AboutPageContent = {
   title: 'Conozca a Marcelo',
   lead: 'Best Coatings Solutions se construye sobre estándares que se sienten en el acabado. Marcelo es el artesano detrás de esa disciplina — aportando décadas de cuidado en refinación a cada proyecto confiado a la empresa.',
   photoNote:
-    'La fotografía auténtica de Marcelo en un taller o entorno de proyecto reemplazará este espacio cuando se apruebe. No usamos fotos de banco para inventar un taller.',
+    'Un casco Formula sobre soportes en la carpa del taller de BCS. Se agregará un retrato de Marcelo trabajando cuando esté listo. Nunca usamos fotos de banco para inventar un taller.',
   beganTitle: 'Dónde comenzó',
   began: [
     'La carrera de Marcelo en refinación profesional comenzó en Japón. Allí desarrolló aprecio por la precisión, la consistencia y el respeto por la superficie frente a él.',

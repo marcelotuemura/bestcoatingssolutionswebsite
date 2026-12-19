@@ -1,3 +1,4 @@
+import { pagePhotos } from '@/config/page-photos';
 import Link from 'next/link';
 import { Container } from '@/components/ui/Container';
 import { Section } from '@/components/ui/Section';
@@ -33,7 +34,13 @@ export function ServicesIndexPage({
         </Container>
       </Section>
 
-      <PageHero eyebrow={copy.eyebrow} title={copy.title} lead={copy.lead} />
+      <PageHero
+        eyebrow={copy.eyebrow}
+        title={copy.title}
+        lead={copy.lead}
+        photo={pagePhotos.services}
+        locale={locale}
+      />
 
       <Section id="service-index" aria-labelledby="service-index-heading">
         <Container>

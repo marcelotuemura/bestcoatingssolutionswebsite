@@ -1,3 +1,4 @@
+import { pagePhotos } from '@/config/page-photos';
 import Link from 'next/link';
 import {
   getApprovedServiceAreaLocations,
@@ -48,7 +49,13 @@ export function ServiceAreaPage({
         </Container>
       </Section>
 
-      <PageHero eyebrow={copy.eyebrow} title={copy.title} lead={copy.lead} />
+      <PageHero
+        eyebrow={copy.eyebrow}
+        title={copy.title}
+        lead={copy.lead}
+        photo={pagePhotos.serviceArea}
+        locale={locale}
+      />
 
       <Section aria-labelledby="primary-area-heading">
         <Container>
