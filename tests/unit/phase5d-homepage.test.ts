@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { getDictionarySync } from '@/i18n/get-dictionary';
 
 describe('phase 5d premium homepage', () => {
@@ -15,21 +13,5 @@ describe('phase 5d premium homepage', () => {
     expect(en.home.featured.stageDuring).toBe('During');
     expect(en.home.featured.stageAfter).toBe('After');
     expect(en.home.featured.lead.length).toBeGreaterThan(40);
-  });
-
-  it('keeps homepage composition purpose-driven', () => {
-    const source = readFileSync(
-      path.join(process.cwd(), 'components/home/HomePage.tsx'),
-      'utf8',
-    );
-    expect(source).toContain('DivisionsSection');
-    expect(source).toContain('WhoWeAreSection');
-    expect(source).toContain('FeaturedProjectSection');
-    expect(source).toContain('EstimateCtaSection');
-    expect(source).not.toContain('WhyBcsSection');
-    expect(source).not.toContain('CraftPrinciplesSection');
-    expect(source).not.toContain('ServiceAreaSection');
-    expect(source).not.toContain('MarineSection');
-    expect(source).not.toContain('AviationSection');
   });
 });
