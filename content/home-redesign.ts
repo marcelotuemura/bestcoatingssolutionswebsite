@@ -178,8 +178,8 @@ export const homeRedesignEn: HomeRedesignContent = {
         title: 'Paint and refinishing',
         body: 'Planned, prepared and sprayed hull paint, stripes and accents.',
         photo: photo(
-          'bcs-card-formula-masked-quarter',
-          'Formula hull masked for paint',
+          'bcs-card-formula-sky-stern',
+          'Formula stern with fresh blue graphics, outdoors',
         ),
       },
       {
@@ -187,8 +187,8 @@ export const homeRedesignEn: HomeRedesignContent = {
         title: 'Hull restoration',
         body: 'Faded, chalky or uneven hulls corrected and brought back to an even shine.',
         photo: photo(
-          'bcs-card-formula-bow-stands',
-          'Formula hull on stands in the shop tent',
+          'bcs-card-formula-sky-hull',
+          'Blue Formula hull back to an even shine',
         ),
       },
       {
@@ -196,8 +196,8 @@ export const homeRedesignEn: HomeRedesignContent = {
         title: 'Yacht cosmetic repair',
         body: 'Scuffs, dings and wear on larger boats, worked around a busy schedule.',
         photo: photo(
-          'bcs-card-formula-masked-shop',
-          'Formula hull partly masked in the shop',
+          'bcs-card-hardtop-gloss',
+          'Hardtop finished to a mirror gloss',
         ),
       },
       {
@@ -364,8 +364,8 @@ export const homeRedesignEs: HomeRedesignContent = {
         title: 'Pintura y acabados',
         body: 'Pintura de casco, franjas y detalles: planificada, preparada y aplicada.',
         photo: photo(
-          'bcs-card-formula-masked-quarter',
-          'Casco de una Formula enmascarado para pintar',
+          'bcs-card-formula-sky-stern',
+          'Popa de una Formula con gráficos azules recién pintados',
         ),
       },
       {
@@ -373,8 +373,8 @@ export const homeRedesignEs: HomeRedesignContent = {
         title: 'Restauración de casco',
         body: 'Cascos opacos, calcáreos o disparejos corregidos hasta recuperar un brillo uniforme.',
         photo: photo(
-          'bcs-card-formula-bow-stands',
-          'Casco de una Formula sobre soportes en la carpa del taller',
+          'bcs-card-formula-sky-hull',
+          'Casco azul de una Formula con brillo parejo',
         ),
       },
       {
@@ -382,8 +382,8 @@ export const homeRedesignEs: HomeRedesignContent = {
         title: 'Reparación estética de yates',
         body: 'Rayones, golpes y desgaste en embarcaciones grandes, adaptándonos a su agenda.',
         photo: photo(
-          'bcs-card-formula-masked-shop',
-          'Casco de una Formula parcialmente enmascarado en el taller',
+          'bcs-card-hardtop-gloss',
+          'Hardtop terminado con brillo espejo',
         ),
       },
       {

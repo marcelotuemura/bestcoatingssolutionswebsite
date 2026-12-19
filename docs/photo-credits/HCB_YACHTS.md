@@ -1,7 +1,8 @@
 # HCB Yachts photo credits
 
-**Status: written permission NOT yet received.** Do not merge or deploy anything
-that uses these files until the owner confirms HCB Yachts' written permission.
+**Status: Verbal permission from HCB Yachts reported by the owner on 2026-12-19; written confirmation recommended.**
+Keep a copy of the written confirmation with the business records once it arrives.
+If permission is ever withdrawn, remove the files below (see the end of this page).
 
 Rules:
 
