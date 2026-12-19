@@ -24,8 +24,8 @@ test.describe('Phase 1 shell', () => {
   });
 });
 
-test.describe('Phase 5D premium homepage', () => {
-  test('renders English homepage with one H1 and purpose-driven sections', async ({
+test.describe('Phase 2 homepage redesign', () => {
+  test('renders the English homepage with one H1 and every section', async ({
     page,
   }) => {
     await page.goto('/en');
@@ -33,73 +33,74 @@ test.describe('Phase 5D premium homepage', () => {
     await expect(
       page.getByRole('heading', {
         level: 1,
-        name: /Craftsmanship That Shows/i,
+        name: /Gelcoat, fiberglass and paint work for boats/i,
       }),
     ).toBeVisible();
-
-    await expect(page.getByTestId('home-hero')).toBeVisible();
-    await expect(page.getByTestId('division-marine')).toBeVisible();
-    await expect(page.getByTestId('division-aviation')).toBeVisible();
-    await expect(page.locator('#aviation')).toBeVisible();
-    await expect(page.locator('#marine')).toBeVisible();
-
+    for (const id of [
+      'home-hero',
+      'home-intro',
+      'home-estimate-band',
+      'home-services',
+      'home-repair-story',
+      'home-finished',
+      'home-boats',
+      'home-aviation',
+      'home-area',
+    ]) {
+      await expect(page.getByTestId(id)).toBeVisible();
+    }
     for (const name of [
-      'Marine and Aviation',
-      'Meet Marcelo',
-      'Quality Is Built Before the Paint Is Applied',
-      'Featured Work',
-      'What You Can Expect',
-      'Request an Estimate',
+      'Repairs that match the finish around them',
+      'Free estimates in the Fort Lauderdale area',
+      'Marine services',
+      'A bowrider, from damage to delivery',
+      'Boats we work on',
+      'Cosmetic refinishing for aircraft',
+      'Where we work',
     ]) {
       await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
     }
-
     await expect(
-      page.getByRole('heading', { name: 'Marine', level: 3 }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole('heading', { name: 'Aviation', level: 3 }),
-    ).toBeVisible();
-
-    await expect(page.getByTestId('featured-stage-before')).toBeVisible();
-    await expect(page.getByTestId('featured-stage-during')).toBeVisible();
-    await expect(page.getByTestId('featured-stage-after')).toBeVisible();
-
-    await expect(
-      page.getByRole('heading', {
-        name: 'Built on Experience. Driven by Detail.',
-        level: 2,
-      }),
-    ).toHaveCount(0);
-    await expect(
-      page.getByRole('heading', {
-        name: 'Every Repair Begins the Same Way',
-        level: 2,
-      }),
-    ).toHaveCount(0);
-    await expect(
-      page.getByRole('heading', { name: 'Service Area', level: 2 }),
-    ).toHaveCount(0);
-    await expect(page.locator('#before-after')).toHaveCount(0);
+      page.getByTestId('home-services').getByRole('listitem'),
+    ).toHaveCount(6);
+    for (const n of ['01', '02', '03', '04']) {
+      await expect(page.getByTestId(`story-step-${n}`)).toBeVisible();
+    }
   });
 
-  test('keeps About in nav and Meet Marcelo as page section title', async ({
+  test('HCB Yachts photos stay in supporting slots and are always credited', async ({
     page,
   }) => {
     await page.goto('/en');
+    // Lead slots use BCS photos only.
+    for (const id of [
+      'home-hero',
+      'home-intro',
+      'home-estimate-band',
+      'home-repair-story',
+      'home-finished',
+    ]) {
+      const srcs = await page
+        .getByTestId(id)
+        .locator('img')
+        .evaluateAll((imgs) =>
+          imgs.map((i) => (i as HTMLImageElement).getAttribute('src') ?? ''),
+        );
+      expect(srcs.length).toBeGreaterThan(0);
+      for (const src of srcs) expect(src).not.toContain('/hcb-');
+    }
+    // Every HCB photo in "Boats we work on" carries its credit.
+    const boats = page.getByTestId('home-boats');
+    await expect(boats.locator('[data-photo-owner="hcb"]')).toHaveCount(3);
+    await expect(boats.getByText('Photo courtesy of HCB Yachts')).toHaveCount(
+      3,
+    );
+    // The services background is credited too.
     await expect(
-      page.getByRole('navigation', { name: 'Primary' }).getByRole('link', {
-        name: 'About',
-      }),
+      page
+        .getByTestId('home-services')
+        .getByText('Background photo courtesy of HCB Yachts'),
     ).toBeVisible();
-    await expect(
-      page.getByRole('heading', { name: 'Meet Marcelo', level: 2 }),
-    ).toBeVisible();
-    const homeLink = page
-      .getByRole('banner')
-      .getByRole('link', { name: 'Best Coatings Solutions home' });
-    await expect(homeLink).toBeVisible();
-    await expect(homeLink).not.toContainText(/Marine refinishing/i);
   });
 
   test('renders Spanish homepage content', async ({ page }) => {
@@ -107,23 +108,22 @@ test.describe('Phase 5D premium homepage', () => {
     await expect(
       page.getByRole('heading', {
         level: 1,
-        name: /Oficio que se nota/i,
+        name: /Gelcoat, fibra de vidrio y pintura/i,
       }),
     ).toBeVisible();
+    for (const name of [
+      'Servicios marinos',
+      'Una bowrider, del daño a la entrega',
+      'Dónde trabajamos',
+    ]) {
+      await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
+    }
     await expect(
-      page.getByRole('heading', { name: 'Conozca a Marcelo', level: 2 }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole('heading', { name: 'Marina y Aviación', level: 2 }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole('heading', { name: 'Qué puede esperar', level: 2 }),
-    ).toBeVisible();
+      page.getByTestId('home-boats').getByText('Foto cortesía de HCB Yachts'),
+    ).toHaveCount(3);
   });
 
-  test('primary CTAs navigate to estimate and projects routes', async ({
-    page,
-  }) => {
+  test('primary CTAs reach estimate and projects routes', async ({ page }) => {
     await page.goto('/en');
     await page
       .getByRole('banner')
@@ -133,9 +133,15 @@ test.describe('Phase 5D premium homepage', () => {
 
     await page.goto('/en');
     await page
-      .locator('#main-content')
-      .getByRole('link', { name: 'View Our Work' })
-      .first()
+      .getByTestId('home-hero')
+      .getByRole('link', { name: 'Request an estimate' })
+      .click();
+    await expect(page).toHaveURL(/\/en\/estimate-request/);
+
+    await page.goto('/en');
+    await page
+      .getByTestId('home-intro')
+      .getByRole('link', { name: 'See our work' })
       .click();
     await expect(page).toHaveURL(/\/en\/projects/);
   });
@@ -145,41 +151,23 @@ test.describe('Phase 5D premium homepage', () => {
     await page.goto('/en');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(
-      page.getByRole('link', { name: 'Request an Estimate' }).first(),
+      page.getByTestId('home-hero').getByRole('link', {
+        name: 'Request an estimate',
+      }),
     ).toBeVisible();
-    await expect(page.locator('#marine')).toBeVisible();
-    await expect(page.locator('#aviation')).toBeVisible();
+    await expect(page.locator('#aviation')).toBeAttached();
   });
 
-  test('reduced-motion still shows content without requiring animation', async ({
-    page,
-  }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/en');
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(
-      page.getByRole('heading', { name: 'Meet Marcelo', level: 2 }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole('link', { name: 'Request an Estimate' }).first(),
-    ).toBeVisible();
-  });
-
-  test('initial HTML includes hero content before client animation', async ({
+  test('initial HTML includes hero content (server-rendered)', async ({
     request,
   }) => {
-    const response = await request.get('/en');
-    const html = await response.text();
-    expect(html).toContain('Craftsmanship That Shows in Every Finish');
-    expect(html).toContain('Meet Marcelo');
-    expect(html).toContain("I've worked in professional refinishing");
-    expect(html).toContain('Marine and Aviation');
+    const html = await (await request.get('/en')).text();
+    expect(html).toContain('Gelcoat, fiberglass and paint work for boats');
+    expect(html).toContain('Photo courtesy of HCB Yachts');
     expect(html).toMatch(/<h1[\s>]/i);
   });
 
-  test('homepage internal section links and primary routes are intact', async ({
-    page,
-  }) => {
+  test('homepage internal links are intact', async ({ page }) => {
     await page.goto('/en');
     const hrefs = await page
       .locator('#main-content a[href^="/en"]')
@@ -189,27 +177,11 @@ test.describe('Phase 5D premium homepage', () => {
         ),
       );
     expect(hrefs.length).toBeGreaterThan(0);
-    for (const href of hrefs) {
+    for (const href of new Set(hrefs)) {
       expect(href).toMatch(/^\/en(\/|$)/);
       const res = await page.request.get(href!);
       expect(res.status(), `broken link ${href}`).toBeLessThan(400);
     }
-  });
-
-  test('division CTAs reach Marine and Aviation routes', async ({ page }) => {
-    await page.goto('/en');
-    await page
-      .getByTestId('division-marine')
-      .getByRole('link', { name: /Explore Marine/i })
-      .click();
-    await expect(page).toHaveURL(/\/en\/marine/);
-
-    await page.goto('/en');
-    await page
-      .getByTestId('division-aviation')
-      .getByRole('link', { name: /Explore Aviation Services/i })
-      .click();
-    await expect(page).toHaveURL(/\/en\/aviation/);
   });
 });
 
