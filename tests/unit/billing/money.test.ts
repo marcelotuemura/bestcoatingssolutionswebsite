@@ -3,42 +3,84 @@ import {
   computeDeposit,
   computeTotals,
   formatUsd,
+  sellPrice,
   toCents,
 } from '@/lib/billing/money';
 
 describe('billing money', () => {
-  it('matches the database totals for mixed taxable lines', () => {
+  it('orders labor, supplies, surcharge, tax on (subtotal + surcharge), total', () => {
+    // $1,000 subtotal: surcharge 3% = 30.00; tax 7% of 1,030 = 72.10; total 1,102.10
     const t = computeTotals(
-      [
-        { quantity: 2, unitPrice: 50, taxable: true },
-        { quantity: 4, unitPrice: 50, taxable: false },
-      ],
+      [{ quantity: 1, unitPrice: 1000, kind: 'other' }],
       7,
+      3,
     );
     expect(t).toEqual({
-      subtotal: 300,
-      taxableSubtotal: 100,
-      taxAmount: 7,
-      surchargeAmount: 0,
-      total: 307,
+      subtotal: 1000,
+      laborSubtotal: 0,
+      suppliesSubtotal: 1000,
+      surchargeAmount: 30,
+      taxBase: 1030,
+      taxAmount: 72.1,
+      total: 1102.1,
     });
+    expect(toCents(t.total)).toBe(110210);
+    // Setting switch: tax on the subtotal alone.
+    const off = computeTotals(
+      [{ quantity: 1, unitPrice: 1000, kind: 'other' }],
+      7,
+      3,
+      false,
+    );
+    expect(off.taxAmount).toBe(70);
+    expect(off.total).toBe(1100);
+    // Tax 0 and surcharge 0 are allowed.
+    expect(
+      computeTotals([{ quantity: 1, unitPrice: 1000, kind: 'other' }], 0, 0)
+        .total,
+    ).toBe(1000);
   });
 
-  it('adds the surcharge line after tax: (subtotal + tax) x %', () => {
+  it('splits labor (hours × rate) from supplies and rounds to the cent like Postgres', () => {
     const lines = [
-      { quantity: 2, unitPrice: 50, taxable: true },
-      { quantity: 4, unitPrice: 50, taxable: false },
+      { quantity: 1.5, unitPrice: 130, kind: 'labor' },
+      { quantity: 3, unitPrice: sellPrice(10, 30), kind: 'materials' },
     ];
     const t = computeTotals(lines, 7, 3);
-    expect(t.surchargeAmount).toBe(9.21);
-    expect(t.total).toBe(316.21);
-    expect(toCents(t.total)).toBe(31621);
-    // 50% deposit of the surcharged total, rounded like Postgres.
-    expect(computeDeposit(t.total, 'percent', 50, null)).toBe(158.11);
-    // 0% removes it.
-    expect(computeTotals(lines, 7, 0).total).toBe(307);
-    // Edited per document, e.g. 2.5%.
-    expect(computeTotals(lines, 7, 2.5).surchargeAmount).toBe(7.68);
+    expect(t.laborSubtotal).toBe(195);
+    expect(t.suppliesSubtotal).toBe(39);
+    expect(t.surchargeAmount).toBe(7.02);
+    expect(t.taxAmount).toBe(16.87); // 7% of 241.02 = 16.8714
+    expect(t.total).toBe(257.89);
+    // Half cents: 0.35 h × 130 = 45.50; surcharge 1.365 → 1.37; tax 3.2809 → 3.28
+    const h = computeTotals(
+      [{ quantity: 0.35, unitPrice: 130, kind: 'labor' }],
+      7,
+      3,
+    );
+    expect([h.subtotal, h.surchargeAmount, h.taxAmount, h.total]).toEqual([
+      45.5, 1.37, 3.28, 50.15,
+    ]);
+  });
+
+  it('prices supplies as cost × (1 + markup)', () => {
+    expect(sellPrice(10, 30)).toBe(13);
+    expect(sellPrice(4.99, 50)).toBe(7.49); // 7.485 rounds up
+    expect(sellPrice(4.99, 100)).toBe(9.98);
+    expect(sellPrice(0, 30)).toBe(0);
+  });
+
+  it('deposit on the new total, rounded like Postgres', () => {
+    const t = computeTotals(
+      [
+        { quantity: 2, unitPrice: 50, kind: 'materials' },
+        { quantity: 4, unitPrice: 130, kind: 'labor' },
+      ],
+      7,
+      3,
+    );
+    expect(t.total).toBe(683.3);
+    expect(computeDeposit(t.total, 'percent', 50, null)).toBe(341.65);
   });
 
   it('computes the 50% default deposit and fixed deposits capped at total', () => {

@@ -77,6 +77,9 @@ export async function saveSettingsAction(form: FormData) {
     invoice_terms: str(form, 'invoice_terms'),
     estimate_valid_days: str(form, 'estimate_valid_days'),
     invoice_due_days: str(form, 'invoice_due_days'),
+    default_labor_rate: str(form, 'default_labor_rate'),
+    default_markup_percent: str(form, 'default_markup_percent'),
+    tax_on_surcharge: form.get('tax_on_surcharge') === 'on',
   };
   const r = await rpc('select * from public.billing_save_settings($1)', [
     JSON.stringify(payload),
@@ -156,6 +159,8 @@ export type DocumentDraftInput = {
   notes: string;
   terms: string;
   tax_rate: string;
+  /** $/hour; only owner/administrator changes it (enforced in the DB). */
+  labor_rate?: string;
   surcharge_percent?: string;
   valid_until?: string;
   due_date?: string;
@@ -169,7 +174,11 @@ export type DocumentDraftInput = {
     quantity: string;
     unit: string;
     unit_price: string;
-    taxable: boolean;
+    /** Existing line id, so a copied supply cost / labor rate is kept. */
+    id?: string;
+    supply_id?: string;
+    /** Owner/administrator only; ignored for invoice staff. */
+    markup_percent?: string;
   }[];
 };
 
@@ -524,4 +533,94 @@ export async function convertEstimateToInvoiceAction(form: FormData) {
   back(`/media/billing/invoices/${r.row.id}`, {
     ok: `Invoice ${r.row.number} created from the estimate. Any deposit is credited.`,
   });
+}
+
+// ── Supplies (catalog search for the editor; catalog edits) ───────────────
+
+export type SupplyOption = {
+  id: string;
+  sku: string;
+  description: string;
+  unit: string;
+  sell_price: number;
+};
+
+/** Sell price only — invoice staff never get cost, supplier or markup. */
+export async function searchSuppliesAction(
+  query: string,
+): Promise<SupplyOption[]> {
+  const s = await actorOrError();
+  if ('error' in s) return [];
+  try {
+    return await withBillingActor(s.actor, async (client) => {
+      const res = await client.query(
+        'select * from public.billing_search_supplies($1, 15)',
+        [query.slice(0, 100)],
+      );
+      return res.rows.map((r) => ({ ...r, sell_price: Number(r.sell_price) }));
+    });
+  } catch {
+    return [];
+  }
+}
+
+export type SupplyCost = { unit_cost: number; markup_percent: number };
+
+/** Owner/administrator: cost and effective markup (RLS returns nothing to staff). */
+export async function supplyCostAction(id: string): Promise<SupplyCost | null> {
+  const s = await actorOrError();
+  if ('error' in s) return null;
+  try {
+    return await withBillingActor(s.actor, async (client) => {
+      const res = await client.query(
+        `select sp.unit_cost,
+                coalesce(sp.default_markup_percent, st.default_markup_percent) as markup_percent
+           from public.billing_supplies sp, public.billing_settings st
+          where sp.id = $1 and st.id = 1`,
+        [id],
+      );
+      const r = res.rows[0];
+      return r
+        ? {
+            unit_cost: Number(r.unit_cost),
+            markup_percent: Number(r.markup_percent),
+          }
+        : null;
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function saveSupplyAction(form: FormData) {
+  const payload: Record<string, string | boolean> = {
+    sku: str(form, 'sku').trim(),
+    description: str(form, 'description').trim(),
+    supplier_id: str(form, 'supplier_id'),
+    unit_cost: str(form, 'unit_cost').trim(),
+    unit: str(form, 'unit').trim(),
+    default_markup_percent: str(form, 'default_markup_percent').trim(),
+    active: form.get('active') === 'on',
+  };
+  const id = str(form, 'id');
+  if (id) payload.id = id;
+  const r = await rpc('select * from public.billing_save_supply($1)', [
+    JSON.stringify(payload),
+  ]);
+  revalidatePath('/media/billing/supplies');
+  back(
+    '/media/billing/supplies',
+    r.ok ? { ok: 'Supply saved.' } : { error: r.error },
+  );
+}
+
+export async function saveSupplierAction(form: FormData) {
+  const r = await rpc('select * from public.billing_save_supplier($1)', [
+    JSON.stringify({ name: str(form, 'name').trim() }),
+  ]);
+  revalidatePath('/media/billing/supplies');
+  back(
+    '/media/billing/supplies',
+    r.ok ? { ok: 'Supplier added.' } : { error: r.error },
+  );
 }

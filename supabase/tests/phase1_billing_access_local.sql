@@ -27,6 +27,7 @@ declare
   b boolean;
   token_hash text := encode(sha256('approve-link-token-for-test'::bytea), 'hex');
   token_hash2 text := encode(sha256('expired-link-token-for-test'::bytea), 'hex');
+  -- Staff labor is always billed at the $130 default: 2 h = 260, + 7% tax = 278.20
   items jsonb := jsonb_build_array(jsonb_build_object(
     'kind', 'labor', 'description', 'Gelcoat repair', 'quantity', 2, 'unit_price', 100, 'taxable', false));
 begin
@@ -61,7 +62,7 @@ begin
     'customer_id', cust_a.id, 'title', 'A direct invoice', 'items', items, 'surcharge_percent', 0));
   inv_a := public.billing_mark_invoice_sent(inv_a.id);
   reset role;
-  if inv_a.estimate_id is not null or inv_a.total <> 200 then
+  if inv_a.estimate_id is not null or inv_a.total <> 278.20 then
     raise exception 'FAIL: direct invoice without estimate (% %)', inv_a.estimate_id, inv_a.total;
   end if;
   raise notice 'PASS: billing_access_direct_invoice';
@@ -290,8 +291,8 @@ begin
   conv2 := public.billing_convert_estimate_to_invoice(est_a.id);
   reset role;
   if conv.id <> conv2.id then raise exception 'FAIL: estimate converted twice'; end if;
-  if conv.estimate_id <> est_a.id or conv.customer_id <> cust_a.id or conv.total <> 200
-     or conv.amount_paid <> 80 or conv.balance_due <> 120 or conv.created_by <> staff_a then
+  if conv.estimate_id <> est_a.id or conv.customer_id <> cust_a.id or conv.total <> 278.20
+     or conv.amount_paid <> 80 or conv.balance_due <> 198.20 or conv.created_by <> staff_a then
     raise exception 'FAIL: conversion % % % % % %', conv.estimate_id, conv.customer_id, conv.total,
       conv.amount_paid, conv.balance_due, conv.created_by;
   end if;

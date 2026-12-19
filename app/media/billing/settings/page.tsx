@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation';
 import { saveSettingsAction } from '@/app/media/billing/actions';
 import {
   BillingShell,
@@ -34,6 +35,8 @@ export default async function BillingSettingsPage({
     );
   }
   const s = await withBillingActor(access.actor, (c) => getSettings(c));
+  // Settings hold the markup and rates: owner/administrator only.
+  if (!access.canManage) notFound();
   const ro = !access.canManage;
   const stripeMode = resolveStripeMode();
   const emailMode = resolveEmailMode();
@@ -91,6 +94,39 @@ export default async function BillingSettingsPage({
                   className={input}
                 />
               </div>
+              <div>
+                <label className={label} htmlFor="default_labor_rate">
+                  Labor rate $/hour
+                </label>
+                <input
+                  id="default_labor_rate"
+                  name="default_labor_rate"
+                  defaultValue={s.default_labor_rate}
+                  inputMode="decimal"
+                  className={input}
+                />
+              </div>
+              <div>
+                <label className={label} htmlFor="default_markup_percent">
+                  Supplies markup %
+                </label>
+                <input
+                  id="default_markup_percent"
+                  name="default_markup_percent"
+                  defaultValue={s.default_markup_percent}
+                  inputMode="decimal"
+                  className={input}
+                />
+              </div>
+              <label className="col-span-2 flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  name="tax_on_surcharge"
+                  defaultChecked={s.tax_on_surcharge}
+                />
+                Charge sales tax on the surcharge too (tax = (subtotal +
+                surcharge) × tax %)
+              </label>
               <div>
                 <label className={label} htmlFor="default_deposit_percent">
                   Deposit on new estimates

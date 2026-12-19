@@ -5,13 +5,18 @@ import { useMemo, useState, useTransition } from 'react';
 import {
   saveEstimateAction,
   saveInvoiceAction,
+  searchSuppliesAction,
+  supplyCostAction,
   type DocumentDraftInput,
+  type SupplyOption,
 } from '@/app/media/billing/actions';
 import {
   DEPOSIT_PERCENT_CHOICES,
   computeDeposit,
   computeTotals,
   formatUsd,
+  lineTotal,
+  sellPrice,
 } from '@/lib/billing/money';
 import type { Craft, Customer, LineItem } from '@/lib/billing/types';
 import { CustomerPicker } from '@/components/billing/CustomerPicker';
@@ -22,14 +27,21 @@ const labelCls = 'mb-1 block text-xs font-medium text-[#5b6675]';
 
 type Row = {
   key: string;
+  /** Saved line id: lets the server keep a copied supply cost / staff rate. */
+  id?: string;
   kind: string;
   description: string;
   details: string;
   quantity: string;
   unit: string;
   unit_price: string;
-  taxable: boolean;
+  supply_id?: string;
+  /** Owner/administrator only. */
+  unit_cost?: number;
+  markup?: string;
 };
+
+export type LineCost = { unit_cost: number; markup_percent: number };
 
 let rowSeq = 0;
 function newRow(partial: Partial<Row> = {}): Row {
@@ -40,9 +52,8 @@ function newRow(partial: Partial<Row> = {}): Row {
     description: '',
     details: '',
     quantity: '1',
-    unit: 'ea',
+    unit: 'hr',
     unit_price: '',
-    taxable: true,
     ...partial,
   };
 }
@@ -55,6 +66,7 @@ export type EditorInitial = {
   notes?: string;
   terms?: string;
   tax_rate: number;
+  labor_rate: number;
   surcharge_percent: number;
   valid_until?: string;
   due_date?: string;
@@ -69,11 +81,19 @@ export function DocumentEditor({
   initial,
   customers,
   crafts,
+  canManage = false,
+  costs = {},
+  taxOnSurcharge = true,
 }: {
   readonly kind: 'estimate' | 'invoice';
   readonly initial: EditorInitial;
   readonly customers: Pick<Customer, 'id' | 'display_name' | 'email'>[];
   readonly crafts: Craft[];
+  /** Owner/administrator: may change tax, labor rate and supply markup. */
+  readonly canManage?: boolean;
+  /** Copied supply costs by line id (owner/administrator only). */
+  readonly costs?: Record<string, LineCost>;
+  readonly taxOnSurcharge?: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -93,6 +113,11 @@ export function DocumentEditor({
   const [notes, setNotes] = useState(initial.notes ?? '');
   const [terms, setTerms] = useState(initial.terms ?? '');
   const [taxRate, setTaxRate] = useState(String(initial.tax_rate));
+  const [laborRate, setLaborRate] = useState(String(initial.labor_rate));
+  const [supplyQuery, setSupplyQuery] = useState('');
+  const [supplyResults, setSupplyResults] = useState<SupplyOption[] | null>(
+    null,
+  );
   const [surchargePct, setSurchargePct] = useState(
     String(initial.surcharge_percent),
   );
@@ -112,16 +137,22 @@ export function DocumentEditor({
     initial.items?.length
       ? initial.items.map((i) =>
           newRow({
+            id: i.id,
             kind: i.kind,
             description: i.description,
             details: i.details,
             quantity: String(i.quantity),
             unit: i.unit,
             unit_price: String(i.unit_price),
-            taxable: i.taxable,
+            supply_id: i.supply_id ?? undefined,
+            unit_cost: costs[i.id]?.unit_cost,
+            markup:
+              costs[i.id] != null
+                ? String(costs[i.id]!.markup_percent)
+                : undefined,
           }),
         )
-      : [newRow()],
+      : [newRow({ unit_price: String(initial.labor_rate) })],
   );
 
   const customerCrafts = craftList;
@@ -133,13 +164,15 @@ export function DocumentEditor({
           .filter((r) => r.description.trim())
           .map((r) => ({
             quantity: Number(r.quantity) || 0,
-            unitPrice: Number(r.unit_price) || 0,
-            taxable: r.taxable,
+            unitPrice: rowPrice(r),
+            kind: r.kind,
           })),
         Number(taxRate) || 0,
         Number(surchargePct) || 0,
+        taxOnSurcharge,
       ),
-    [rows, taxRate, surchargePct],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows, taxRate, surchargePct, laborRate, taxOnSurcharge],
   );
   const deposit =
     kind === 'estimate'
@@ -150,6 +183,53 @@ export function DocumentEditor({
           Number(depositFixed) || 0,
         )
       : 0;
+
+  /** Price the server will use: supplies from cost × markup, staff labor at the rate. */
+  function rowPrice(r: Row): number {
+    if (r.supply_id && canManage && r.unit_cost != null) {
+      return sellPrice(r.unit_cost, Number(r.markup) || 0);
+    }
+    if (r.kind === 'labor' && !r.supply_id && !canManage && !r.id) {
+      return Number(laborRate) || 0;
+    }
+    return Number(r.unit_price) || 0;
+  }
+
+  function changeLaborRate(next: string) {
+    // Labor lines still at the old document rate follow the new one.
+    setRows((rs) =>
+      rs.map((r) =>
+        r.kind === 'labor' && !r.supply_id && r.unit_price === laborRate
+          ? { ...r, unit_price: next }
+          : r,
+      ),
+    );
+    setLaborRate(next);
+  }
+
+  async function findSupplies(q: string) {
+    setSupplyQuery(q);
+    setSupplyResults(await searchSuppliesAction(q));
+  }
+
+  async function addSupply(o: SupplyOption) {
+    const cost = canManage ? await supplyCostAction(o.id) : null;
+    setRows((rs) => [
+      ...rs.filter((r) => r.description.trim() || r.id),
+      newRow({
+        kind: 'materials',
+        supply_id: o.id,
+        description: o.description,
+        quantity: '1',
+        unit: o.unit,
+        unit_price: String(o.sell_price),
+        unit_cost: cost?.unit_cost,
+        markup: cost ? String(cost.markup_percent) : undefined,
+      }),
+    ]);
+    setSupplyResults(null);
+    setSupplyQuery('');
+  }
 
   function update(key: string, patch: Partial<Row>) {
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
@@ -173,13 +253,15 @@ export function DocumentEditor({
     const items = rows
       .filter((r) => r.description.trim())
       .map((r) => ({
+        id: r.id,
         kind: r.kind,
         description: r.description.trim(),
         details: r.details,
         quantity: r.quantity,
         unit: r.unit,
-        unit_price: r.unit_price || '0',
-        taxable: r.taxable,
+        unit_price: String(rowPrice(r)),
+        supply_id: r.supply_id,
+        markup_percent: canManage && r.supply_id ? r.markup : undefined,
       }));
     const payload: DocumentDraftInput = {
       id: initial.id,
@@ -189,6 +271,7 @@ export function DocumentEditor({
       notes,
       terms,
       tax_rate: taxRate,
+      labor_rate: laborRate,
       surcharge_percent: surchargePct || '0',
       items,
     };
@@ -242,7 +325,7 @@ export function DocumentEditor({
               if (picked.crafts.length === 1) setCraftId(picked.crafts[0]!.id);
               // Reuse this customer's last tax and surcharge on a new document.
               if (picked.last && !initial.id) {
-                setTaxRate(String(picked.last.tax_rate));
+                if (canManage) setTaxRate(String(picked.last.tax_rate));
                 setSurchargePct(String(picked.last.surcharge_percent));
                 setReuseNote(
                   `Tax ${picked.last.tax_rate}% and surcharge ${picked.last.surcharge_percent}% taken from this customer's last document.`,
@@ -323,15 +406,19 @@ export function DocumentEditor({
           />
         </div>
         <div>
-          <label className={labelCls} htmlFor="tax">
-            Sales tax %
+          <label className={labelCls} htmlFor="labor-rate">
+            Labor rate $/hour
           </label>
           <input
-            id="tax"
+            id="labor-rate"
             inputMode="decimal"
-            className={inputCls}
-            value={taxRate}
-            onChange={(e) => setTaxRate(e.target.value)}
+            className={`${inputCls} read-only:bg-[#f4f6f8]`}
+            value={laborRate}
+            readOnly={!canManage}
+            title={
+              canManage ? undefined : 'Set by the owner or an administrator'
+            }
+            onChange={(e) => changeLaborRate(e.target.value)}
           />
         </div>
       </div>
@@ -343,20 +430,23 @@ export function DocumentEditor({
               <th className="w-8 px-2 py-2 text-left">#</th>
               <th className="px-2 py-2 text-left">Description</th>
               <th className="w-24 px-2 py-2 text-left">Type</th>
-              <th className="w-20 px-2 py-2 text-right">Qty</th>
+              <th className="w-20 px-2 py-2 text-right">Qty / hours</th>
               <th className="w-16 px-2 py-2 text-left">Unit</th>
-              <th className="w-28 px-2 py-2 text-right">Price</th>
-              <th className="w-12 px-2 py-2 text-center" title="Taxable">
-                Tax
-              </th>
+              <th className="w-28 px-2 py-2 text-right">Price / rate</th>
               <th className="w-28 px-2 py-2 text-right">Amount</th>
               <th className="w-20" />
             </tr>
           </thead>
           <tbody>
             {rows.map((r, idx) => {
-              const amount =
-                (Number(r.quantity) || 0) * (Number(r.unit_price) || 0);
+              const isLabor = r.kind === 'labor' && !r.supply_id;
+              const price = rowPrice(r);
+              const amount = lineTotal({
+                quantity: Number(r.quantity) || 0,
+                unitPrice: price,
+              });
+              const priceLocked =
+                Boolean(r.supply_id) || (isLabor && !canManage);
               return (
                 <tr
                   key={r.key}
@@ -386,17 +476,40 @@ export function DocumentEditor({
                     />
                   </td>
                   <td className="px-2 py-2">
-                    <select
-                      aria-label={`Line ${idx + 1} type`}
-                      className={inputCls}
-                      value={r.kind}
-                      onChange={(e) => update(r.key, { kind: e.target.value })}
-                    >
-                      <option value="labor">Labor</option>
-                      <option value="materials">Materials</option>
-                      <option value="parts">Parts</option>
-                      <option value="other">Other</option>
-                    </select>
+                    {r.supply_id ? (
+                      <span
+                        className="inline-block pt-1.5 text-sm"
+                        data-testid="supply-tag"
+                      >
+                        Supply
+                      </span>
+                    ) : (
+                      <select
+                        aria-label={`Line ${idx + 1} type`}
+                        className={inputCls}
+                        value={r.kind}
+                        onChange={(e) =>
+                          update(
+                            r.key,
+                            e.target.value === 'labor'
+                              ? {
+                                  kind: 'labor',
+                                  unit: 'hr',
+                                  unit_price: laborRate,
+                                }
+                              : {
+                                  kind: e.target.value,
+                                  unit: r.unit === 'hr' ? 'ea' : r.unit,
+                                },
+                          )
+                        }
+                      >
+                        <option value="labor">Labor</option>
+                        <option value="materials">Materials</option>
+                        <option value="parts">Parts</option>
+                        <option value="other">Other</option>
+                      </select>
+                    )}
                   </td>
                   <td className="px-2 py-2">
                     <input
@@ -412,8 +525,9 @@ export function DocumentEditor({
                   <td className="px-2 py-2">
                     <input
                       aria-label={`Line ${idx + 1} unit`}
-                      className={inputCls}
-                      value={r.unit}
+                      className={`${inputCls} read-only:bg-[#f4f6f8]`}
+                      value={isLabor ? 'hr' : r.unit}
+                      readOnly={isLabor || Boolean(r.supply_id)}
                       onChange={(e) => update(r.key, { unit: e.target.value })}
                     />
                   </td>
@@ -421,23 +535,31 @@ export function DocumentEditor({
                     <input
                       aria-label={`Line ${idx + 1} price`}
                       inputMode="decimal"
-                      className={`${inputCls} text-right`}
-                      value={r.unit_price}
+                      className={`${inputCls} text-right read-only:bg-[#f4f6f8]`}
+                      value={priceLocked ? price.toFixed(2) : r.unit_price}
+                      readOnly={priceLocked}
                       onChange={(e) =>
                         update(r.key, { unit_price: e.target.value })
                       }
                     />
-                  </td>
-                  <td className="px-2 py-2 text-center">
-                    <input
-                      aria-label={`Line ${idx + 1} taxable`}
-                      type="checkbox"
-                      className="mt-2"
-                      checked={r.taxable}
-                      onChange={(e) =>
-                        update(r.key, { taxable: e.target.checked })
-                      }
-                    />
+                    {r.supply_id && canManage && r.unit_cost != null ? (
+                      <div
+                        className="mt-1 flex items-center justify-end gap-1 text-xs text-[#5b6675]"
+                        data-testid="supply-cost"
+                      >
+                        cost {formatUsd(r.unit_cost)} +
+                        <input
+                          aria-label={`Line ${idx + 1} markup`}
+                          inputMode="decimal"
+                          className="w-12 border border-[#cbd3dc] px-1 text-right"
+                          value={r.markup ?? ''}
+                          onChange={(e) =>
+                            update(r.key, { markup: e.target.value })
+                          }
+                        />
+                        %
+                      </div>
+                    ) : null}
                   </td>
                   <td className="px-2 py-2 pt-3.5 text-right text-sm">
                     {formatUsd(amount)}
@@ -481,13 +603,88 @@ export function DocumentEditor({
         </table>
       </div>
       <div className="border-t border-[#eef1f4] px-4 py-2">
-        <button
-          type="button"
-          className="text-sm font-medium text-[#0066cc] hover:underline"
-          onClick={() => setRows((rs) => [...rs, newRow()])}
-        >
-          + Add line
-        </button>
+        <div className="flex flex-wrap items-center gap-4">
+          <button
+            type="button"
+            className="text-sm font-medium text-[#0066cc] hover:underline"
+            onClick={() =>
+              setRows((rs) => [...rs, newRow({ unit_price: laborRate })])
+            }
+          >
+            + Add labor
+          </button>
+          <button
+            type="button"
+            className="text-sm font-medium text-[#0066cc] hover:underline"
+            onClick={() => findSupplies('')}
+            data-testid="add-supply"
+          >
+            + Add supply
+          </button>
+          <button
+            type="button"
+            className="text-sm font-medium text-[#0066cc] hover:underline"
+            onClick={() =>
+              setRows((rs) => [
+                ...rs,
+                newRow({ kind: 'other', unit: 'ea', unit_price: '' }),
+              ])
+            }
+          >
+            + Add other line
+          </button>
+        </div>
+        {supplyResults ? (
+          <div
+            className="mt-2 max-w-xl border border-[#cbd3dc] bg-white p-2"
+            data-testid="supply-picker"
+          >
+            <input
+              aria-label="Search supplies"
+              className={inputCls}
+              placeholder="Search by description or SKU"
+              value={supplyQuery}
+              autoFocus
+              onChange={(e) => findSupplies(e.target.value)}
+            />
+            <ul className="mt-1 max-h-60 overflow-auto text-sm">
+              {supplyResults.length === 0 ? (
+                <li className="px-2 py-1 text-[#5b6675]">
+                  No active supplies match.
+                </li>
+              ) : (
+                supplyResults.map((o) => (
+                  <li key={o.id}>
+                    <button
+                      type="button"
+                      className="flex w-full justify-between gap-3 px-2 py-1 text-left hover:bg-[#f4f6f8]"
+                      onClick={() => addSupply(o)}
+                    >
+                      <span>
+                        {o.description}
+                        {o.sku ? (
+                          <span className="ml-1 text-xs text-[#5b6675]">
+                            {o.sku}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span>
+                        {formatUsd(o.sell_price)} / {o.unit}
+                      </span>
+                    </button>
+                  </li>
+                ))
+              )}
+            </ul>
+            <button
+              type="button"
+              className="mt-1 text-xs text-[#5b6675] underline"
+              onClick={() => setSupplyResults(null)}
+            >
+              Close
+            </button>
+          </div>
+        ) : null}
       </div>
 
       <div className="grid gap-4 border-t border-[#e3e7ec] p-4 md:grid-cols-[1fr_300px]">
@@ -519,14 +716,16 @@ export function DocumentEditor({
         </div>
         <dl className="space-y-1 text-sm">
           <div className="flex justify-between">
-            <dt>Subtotal</dt>
-            <dd>{formatUsd(totals.subtotal)}</dd>
+            <dt>Labor</dt>
+            <dd data-testid="editor-labor">
+              {formatUsd(totals.laborSubtotal)}
+            </dd>
           </div>
-          <div className="flex justify-between text-[#5b6675]">
-            <dt>
-              Tax {taxRate}% on {formatUsd(totals.taxableSubtotal)}
-            </dt>
-            <dd>{formatUsd(totals.taxAmount)}</dd>
+          <div className="flex justify-between">
+            <dt>Supplies</dt>
+            <dd data-testid="editor-supplies">
+              {formatUsd(totals.suppliesSubtotal)}
+            </dd>
           </div>
           <div className="flex items-center justify-between gap-2 text-[#5b6675]">
             <dt className="flex items-center gap-1.5">
@@ -544,6 +743,25 @@ export function DocumentEditor({
             <dd data-testid="editor-surcharge">
               {formatUsd(totals.surchargeAmount)}
             </dd>
+          </div>
+          <div className="flex items-center justify-between gap-2 text-[#5b6675]">
+            <dt className="flex items-center gap-1.5">
+              <label htmlFor="tax">Sales tax</label>
+              <input
+                id="tax"
+                inputMode="decimal"
+                aria-label="Sales tax percent"
+                className="w-14 rounded border border-[#c9d0d8] px-1.5 py-0.5 text-right text-sm read-only:bg-[#f4f6f8]"
+                value={taxRate}
+                readOnly={!canManage}
+                title={
+                  canManage ? undefined : 'Set by the owner or an administrator'
+                }
+                onChange={(e) => setTaxRate(e.target.value)}
+              />
+              <span>%</span>
+            </dt>
+            <dd data-testid="editor-tax">{formatUsd(totals.taxAmount)}</dd>
           </div>
           <div className="flex justify-between border-t-2 border-[#0a1a2f] pt-1.5 text-base font-semibold">
             <dt>Total</dt>

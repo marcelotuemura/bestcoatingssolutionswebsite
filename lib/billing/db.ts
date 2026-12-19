@@ -53,6 +53,18 @@ const NUMERIC_FIELDS = new Set([
   'refunded_amount',
   'total_charged',
   'length_ft',
+  'labor_rate',
+  'labor_subtotal',
+  'supplies_subtotal',
+  'default_labor_rate',
+  'default_markup_percent',
+  'unit_cost',
+  'markup_percent',
+  'sell_price',
+  'supplies_cost',
+  'supplies_sell',
+  'labor_total',
+  'margin',
 ]);
 
 const DATE_FIELDS = new Set([

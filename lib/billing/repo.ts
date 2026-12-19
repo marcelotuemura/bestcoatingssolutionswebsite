@@ -248,6 +248,32 @@ export async function getInvoiceBundle(client: PoolClient, id: string) {
   return doc ? bundle(client, 'invoice', doc) : null;
 }
 
+/**
+ * What a customer may see: labor lines keep their description and total but
+ * lose hours and rate; no supply ids, no document labor rate, no internal
+ * settings or activity. Used for every customer-facing read.
+ */
+export function customerSafeBundle<T extends { labor_rate: number }>(
+  b: DocumentBundle<T>,
+): DocumentBundle<T> {
+  return {
+    ...b,
+    doc: { ...b.doc, labor_rate: 0 },
+    items: b.items.map((item) =>
+      item.kind === 'labor'
+        ? { ...item, quantity: 0, unit: '', unit_price: 0, supply_id: null }
+        : { ...item, supply_id: null },
+    ),
+    settings: {
+      ...b.settings,
+      default_labor_rate: 0,
+      default_markup_percent: 0,
+    },
+    activity: [],
+    emails: [],
+  };
+}
+
 /** Customer-facing lookups by secret token (service context only). */
 export async function getEstimateBundleByToken(
   client: PoolClient,
@@ -259,7 +285,7 @@ export async function getEstimateBundleByToken(
     `${ESTIMATE_LIST} where e.public_token = $1 and e.status <> 'draft'`,
     [token],
   );
-  return doc ? bundle(client, 'estimate', doc) : null;
+  return doc ? customerSafeBundle(await bundle(client, 'estimate', doc)) : null;
 }
 
 export async function getInvoiceBundleByToken(
@@ -272,7 +298,7 @@ export async function getInvoiceBundleByToken(
     `${INVOICE_LIST} where i.public_token = $1 and i.status <> 'draft'`,
     [token],
   );
-  return doc ? bundle(client, 'invoice', doc) : null;
+  return doc ? customerSafeBundle(await bundle(client, 'invoice', doc)) : null;
 }
 
 export function getPaymentLink(client: PoolClient, id: string) {
@@ -289,4 +315,54 @@ export function getPayment(client: PoolClient, id: string) {
     'select * from public.billing_payments where id = $1',
     [id],
   );
+}
+
+/** Copied supply costs by line id. RLS returns rows to owner/administrator only. */
+export async function getLineCosts(
+  client: PoolClient,
+  type: 'estimate' | 'invoice',
+  id: string,
+): Promise<Record<string, { unit_cost: number; markup_percent: number }>> {
+  const res = await client.query(
+    `select c.line_id, c.unit_cost, c.markup_percent
+       from public.billing_line_costs c
+       join public.billing_line_items li on li.id = c.line_id
+      where li.document_type = $1 and li.document_id = $2`,
+    [type, id],
+  );
+  return Object.fromEntries(
+    res.rows.map((r) => [
+      r.line_id as string,
+      {
+        unit_cost: Number(r.unit_cost),
+        markup_percent: Number(r.markup_percent),
+      },
+    ]),
+  );
+}
+
+export type Margin = {
+  supplies_cost: number;
+  supplies_sell: number;
+  labor_total: number;
+  margin: number;
+};
+
+/** Owner/administrator only (the RPC refuses everyone else). */
+export async function getMargin(
+  client: PoolClient,
+  type: 'estimate' | 'invoice',
+  id: string,
+): Promise<Margin> {
+  const res = await client.query(
+    'select * from public.billing_document_margin($1, $2)',
+    [type, id],
+  );
+  const r = res.rows[0] ?? {};
+  return {
+    supplies_cost: Number(r.supplies_cost ?? 0),
+    supplies_sell: Number(r.supplies_sell ?? 0),
+    labor_total: Number(r.labor_total ?? 0),
+    margin: Number(r.margin ?? 0),
+  };
 }

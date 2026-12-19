@@ -98,18 +98,20 @@ begin
       jsonb_build_object('kind', 'labor', 'description', 'Application labor',
         'quantity', 4, 'unit_price', 50, 'taxable', false),
       -- client-sent totals are ignored
-      jsonb_build_object('description', 'Ignored total', 'quantity', 1, 'unit_price', 0,
+      jsonb_build_object('kind', 'other', 'description', 'Ignored total', 'quantity', 1, 'unit_price', 0,
         'line_total', 99999)
     )));
   reset role;
   if cust.email <> 'jane@example.test' then raise exception 'FAIL: email not normalized'; end if;
   if est.number !~ '^EST-[0-9]{4,}$' then raise exception 'FAIL: estimate number %', est.number; end if;
-  -- Surcharge line defaults to the settings 3%: (300 + 7) x 3% = 9.21
-  if est.subtotal <> 300 or est.taxable_subtotal <> 100 or est.tax_amount <> 7.00
-     or est.surcharge_percent <> 3 or est.surcharge_amount <> 9.21 or est.total <> 316.21 then
+  -- Staff cannot set the labor rate: 4 h at the $130 default = 520 (not 4 x 50).
+  -- 100 supplies + 520 labor = 620; surcharge 3% = 18.60; tax 7% on 638.60 = 44.70
+  if est.subtotal <> 620 or est.labor_subtotal <> 520 or est.supplies_subtotal <> 100
+     or est.labor_rate <> 130 or est.taxable_subtotal <> 638.60 or est.tax_amount <> 44.70
+     or est.surcharge_percent <> 3 or est.surcharge_amount <> 18.60 or est.total <> 683.30 then
     raise exception 'FAIL: estimate totals % % % % %', est.subtotal, est.taxable_subtotal, est.tax_amount, est.surcharge_amount, est.total;
   end if;
-  if est.deposit_percent <> 50 or est.deposit_amount <> 158.11 then
+  if est.deposit_percent <> 50 or est.deposit_amount <> 341.65 then
     raise exception 'FAIL: default 50%% deposit, got % / %', est.deposit_percent, est.deposit_amount;
   end if;
   raise notice 'PASS: phase1_editor_estimate_totals_and_deposit';
@@ -128,7 +130,7 @@ begin
   est := public.billing_save_estimate(jsonb_build_object(
     'id', est.id, 'customer_id', cust.id, 'craft_id', boat.id,
     'deposit_mode', 'percent', 'deposit_percent', 50, 'surcharge_percent', 0));
-  if est.surcharge_amount <> 0 or est.total <> 307.00 or est.deposit_amount <> 153.50 then
+  if est.surcharge_amount <> 0 or est.total <> 663.40 or est.deposit_amount <> 331.70 then
     reset role; raise exception 'FAIL: 0%% surcharge total % deposit %', est.total, est.deposit_amount;
   end if;
   perform test_helpers.expect_denied(format(
@@ -136,7 +138,7 @@ begin
     est.id, cust.id), 'surcharge above 3%');
   est := public.billing_save_estimate(jsonb_build_object(
     'id', est.id, 'customer_id', cust.id, 'craft_id', boat.id, 'surcharge_percent', 3));
-  if est.total <> 316.21 then reset role; raise exception 'FAIL: surcharge back to 3%% total %', est.total; end if;
+  if est.total <> 683.30 then reset role; raise exception 'FAIL: surcharge back to 3%% total %', est.total; end if;
   -- Invoice staff cannot void, or record wire/card payments
   perform test_helpers.expect_denied(format($q$select public.billing_void_estimate('%s')$q$, est.id),
     'staff void estimate');
@@ -160,8 +162,8 @@ begin
   perform test_helpers.as_service();
   link := public.billing_prepare_payment_link('estimate', est.id, 'deposit', null);
   -- The surcharge is already in the estimate; the link adds nothing
-  if link.amount <> 158.11 or link.surcharge_percent <> 0 or link.surcharge_amount <> 0
-     or link.total_charged <> 158.11 then
+  if link.amount <> 341.65 or link.surcharge_percent <> 0 or link.surcharge_amount <> 0
+     or link.total_charged <> 341.65 then
     raise exception 'FAIL: deposit link % + % = %', link.amount, link.surcharge_amount, link.total_charged;
   end if;
   link := public.billing_attach_checkout_session(link.id, 'cs_test_deposit0001',
@@ -179,20 +181,20 @@ begin
   end if;
 
   outcome := public.billing_record_stripe_checkout('evt_deposit_1', 'cs_test_deposit0001',
-    dep_payment_intent, 15811, 'Jane Boater');
+    dep_payment_intent, 34165, 'Jane Boater');
   if outcome <> 'recorded' then raise exception 'FAIL: deposit outcome %', outcome; end if;
   -- Same event again and a second event for the same payment: no double count
   outcome := public.billing_record_stripe_checkout('evt_deposit_1', 'cs_test_deposit0001',
-    dep_payment_intent, 15811, 'Jane Boater');
+    dep_payment_intent, 34165, 'Jane Boater');
   if outcome <> 'duplicate_event' then raise exception 'FAIL: duplicate event outcome %', outcome; end if;
   outcome := public.billing_record_stripe_checkout('evt_deposit_1b', 'cs_test_deposit0001',
-    dep_payment_intent, 15811, 'Jane Boater');
+    dep_payment_intent, 34165, 'Jane Boater');
   if outcome <> 'already_recorded' then raise exception 'FAIL: replay outcome %', outcome; end if;
   select count(*) into n from public.billing_payments where estimate_id = est.id;
   if n <> 1 then raise exception 'FAIL: expected 1 deposit payment, got %', n; end if;
 
   select * into est from public.billing_estimates where id = est.id;
-  if est.status <> 'accepted' or est.accepted_via <> 'deposit_payment' or est.deposit_paid <> 158.11 then
+  if est.status <> 'accepted' or est.accepted_via <> 'deposit_payment' or est.deposit_paid <> 341.65 then
     raise exception 'FAIL: deposit did not accept estimate (% % %)', est.status, est.accepted_via, est.deposit_paid;
   end if;
   select * into wo from public.billing_work_orders where estimate_id = est.id;
@@ -205,8 +207,8 @@ begin
   inv := public.billing_create_invoice_from_work_order(wo.id);
   reset role;
   if inv.number !~ '^INV-[0-9]{4,}$' or inv.status <> 'draft' or inv.surcharge_percent <> 3
-     or inv.surcharge_amount <> 9.21 or inv.total <> 316.21
-     or inv.amount_paid <> 158.11 or inv.balance_due <> 158.10 then
+     or inv.surcharge_amount <> 18.60 or inv.total <> 683.30
+     or inv.amount_paid <> 341.65 or inv.balance_due <> 341.65 then
     raise exception 'FAIL: invoice % % total % paid % bal %', inv.number, inv.status, inv.total, inv.amount_paid, inv.balance_due;
   end if;
   raise notice 'PASS: phase1_invoice_credits_deposit';
@@ -223,13 +225,13 @@ begin
   -- Balance by Stripe link
   perform test_helpers.as_service();
   link := public.billing_prepare_payment_link('invoice', inv.id, 'balance', null);
-  if link.amount <> 158.10 or link.surcharge_amount <> 0 or link.total_charged <> 158.10 then
+  if link.amount <> 341.65 or link.surcharge_amount <> 0 or link.total_charged <> 341.65 then
     raise exception 'FAIL: balance link % %', link.amount, link.total_charged;
   end if;
   perform public.billing_attach_checkout_session(link.id, 'cs_test_balance0001',
     'https://checkout.stripe.com/c/pay/cs_test_balance0001', now() + interval '1 day');
   outcome := public.billing_record_stripe_checkout('evt_balance_1', 'cs_test_balance0001',
-    'pi_test_balance_0001', 15810, 'Jane Boater');
+    'pi_test_balance_0001', 34165, 'Jane Boater');
   select * into inv from public.billing_invoices where id = inv.id;
   if outcome <> 'recorded' or inv.status <> 'paid' or inv.balance_due <> 0 or inv.paid_at is null then
     raise exception 'FAIL: balance payment % status % balance %', outcome, inv.status, inv.balance_due;
@@ -244,13 +246,13 @@ begin
   raise notice 'PASS: phase1_stripe_balance_marks_paid';
 
   -- ── Full Stripe refund of the deposit reopens the balance ───────────────
-  outcome := public.billing_record_stripe_refund('evt_refund_1', dep_payment_intent, 15811,
+  outcome := public.billing_record_stripe_refund('evt_refund_1', dep_payment_intent, 34165,
     array['re_test_0001']);
-  outcome := public.billing_record_stripe_refund('evt_refund_1', dep_payment_intent, 15811,
+  outcome := public.billing_record_stripe_refund('evt_refund_1', dep_payment_intent, 34165,
     array['re_test_0001']);
   if outcome <> 'duplicate_event' then raise exception 'FAIL: refund replay %', outcome; end if;
   select * into inv from public.billing_invoices where id = inv.id;
-  if inv.amount_paid <> 158.10 or inv.balance_due <> 158.11 or inv.status <> 'partially_paid' then
+  if inv.amount_paid <> 341.65 or inv.balance_due <> 341.65 or inv.status <> 'partially_paid' then
     raise exception 'FAIL: after refund paid % bal % status %', inv.amount_paid, inv.balance_due, inv.status;
   end if;
   raise notice 'PASS: phase1_stripe_refund_updates_invoice';
@@ -259,7 +261,7 @@ begin
   perform test_helpers.as_staff(owner1);
   set local role authenticated;
   perform public.billing_record_payment(jsonb_build_object(
-    'invoice_id', inv.id, 'amount', 158.11, 'method', 'zelle', 'reference', 'Zelle 123'));
+    'invoice_id', inv.id, 'amount', 341.65, 'method', 'zelle', 'reference', 'Zelle 123'));
   reset role;
   select * into inv from public.billing_invoices where id = inv.id;
   if inv.status <> 'paid' then raise exception 'FAIL: manual payment status %', inv.status; end if;

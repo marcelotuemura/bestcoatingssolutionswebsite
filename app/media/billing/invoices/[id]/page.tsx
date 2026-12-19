@@ -22,6 +22,7 @@ import {
 } from '@/components/billing/DocPanels';
 import { DocumentEditor } from '@/components/billing/DocumentEditor';
 import { PaperView } from '@/components/billing/PaperView';
+import { MarginPanel } from '@/components/billing/MarginPanel';
 import { PartialLinkBuilder } from '@/components/billing/PartialLinkBuilder';
 import { requireBillingPage } from '@/lib/billing/access';
 import { billingBaseUrl } from '@/lib/billing/config';
@@ -30,6 +31,8 @@ import {
   withBillingActor,
 } from '@/lib/billing/db';
 import {
+  getLineCosts,
+  getMargin,
   getInvoiceBundle,
   listCrafts,
   listCustomers,
@@ -63,14 +66,18 @@ export default async function InvoicePage({
     const bundle = await getInvoiceBundle(c, id);
     if (!bundle) return null;
     const editing = bundle.doc.status === 'draft' && access.canEdit;
+    const costs = access.canManage ? await getLineCosts(c, 'invoice', id) : {};
+    const margin = access.canManage ? await getMargin(c, 'invoice', id) : null;
     return {
       bundle,
+      costs,
+      margin,
       customers: editing ? await listCustomers(c) : [],
       crafts: editing ? await listCrafts(c) : [],
     };
   });
   if (!data) notFound();
-  const { bundle, customers, crafts } = data;
+  const { bundle, costs, margin, customers, crafts } = data;
   const inv = bundle.doc;
   const editing =
     inv.status === 'draft' && access.canEdit && sp.view !== 'paper';
@@ -157,6 +164,9 @@ export default async function InvoicePage({
       {editing ? (
         <DocumentEditor
           kind="invoice"
+          canManage={access.canManage}
+          costs={costs}
+          taxOnSurcharge={bundle.settings.tax_on_surcharge}
           customers={customers}
           crafts={crafts}
           initial={{
@@ -167,6 +177,7 @@ export default async function InvoicePage({
             notes: inv.notes,
             terms: inv.terms,
             tax_rate: inv.tax_rate,
+            labor_rate: inv.labor_rate,
             surcharge_percent: inv.surcharge_percent,
             due_date: inv.due_date,
             items: bundle.items,
@@ -226,6 +237,7 @@ export default async function InvoicePage({
               canManage={access.canManage}
               returnTo={`/media/billing/invoices/${inv.id}`}
             />
+            {margin ? <MarginPanel margin={margin} /> : null}
             <ActivityPanel activity={bundle.activity} emails={bundle.emails} />
             {access.canManage &&
             inv.status !== 'void' &&

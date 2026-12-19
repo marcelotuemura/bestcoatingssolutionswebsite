@@ -1,9 +1,9 @@
 {
   "kind": "local_postgres_rbac",
   "liveSupabaseClaimed": false,
-  "database": "media_phase5_d9255a",
-  "startedAt": "2026-12-19T13:31:08.583Z",
-  "finishedAt": "2026-12-19T13:31:09.555Z",
+  "database": "media_phase5_ea4318",
+  "startedAt": "2026-12-19T13:44:32.496Z",
+  "finishedAt": "2026-12-19T13:44:33.432Z",
   "migrationsApplied": [
     "supabase/migrations/20260724190000_media_phase5_schema.sql",
     "supabase/migrations/20260724190001_media_phase5_rls.sql",
@@ -28,7 +28,8 @@
     "supabase/migrations/20261218130001_billing_rpcs.sql",
     "supabase/migrations/20261219120000_billing_document_surcharge.sql",
     "supabase/migrations/20261219130000_billing_invoice_staff_role.sql",
-    "supabase/migrations/20261219130001_billing_staff_access.sql"
+    "supabase/migrations/20261219130001_billing_staff_access.sql",
+    "supabase/migrations/20261219140000_billing_labor_supplies.sql"
   ],
   "passes": [
     "anon_no_assets",
@@ -108,7 +109,12 @@
     "billing_access_expiry",
     "billing_access_denied_request",
     "billing_access_convert_once",
-    "all_billing_access_assertions"
+    "all_billing_access_assertions",
+    "billing_supplies_staff_sell_price_only",
+    "billing_supplies_cost_copied_on_add",
+    "billing_supplies_manager_markup_rate_margin",
+    "billing_totals_order_and_rounding",
+    "all_billing_supplies_assertions"
   ],
   "ok": true,
   "notes": [

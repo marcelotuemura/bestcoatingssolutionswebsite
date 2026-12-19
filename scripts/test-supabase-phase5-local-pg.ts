@@ -161,6 +161,7 @@ alter table storage.objects enable row level security;
     'supabase/migrations/20261219120000_billing_document_surcharge.sql',
     'supabase/migrations/20261219130000_billing_invoice_staff_role.sql',
     'supabase/migrations/20261219130001_billing_staff_access.sql',
+    'supabase/migrations/20261219140000_billing_labor_supplies.sql',
   ];
 
   for (const rel of migrations) {
@@ -240,6 +241,7 @@ alter table public.media_gallery_events force row level security;
     path.join(ROOT, 'supabase/tests/phase0_authz_fixes_local.sql'),
     path.join(ROOT, 'supabase/tests/phase1_billing_local.sql'),
     path.join(ROOT, 'supabase/tests/phase1_billing_access_local.sql'),
+    path.join(ROOT, 'supabase/tests/phase1_billing_supplies_local.sql'),
   ];
   const passes: string[] = [];
   for (const testFile of testFiles) {
@@ -265,7 +267,8 @@ alter table public.media_gallery_events force row level security;
       passes.includes('all_phase7_gallery_rls_assertions') &&
       passes.includes('all_phase0_authz_fix_assertions') &&
       passes.includes('all_phase1_billing_assertions') &&
-      passes.includes('all_billing_access_assertions'),
+      passes.includes('all_billing_access_assertions') &&
+      passes.includes('all_billing_supplies_assertions'),
     notes: [
       'Local Postgres with stub auth.uid()/storage — not a live Supabase project.',
       'Auth session, signed URLs, and hosted Storage behavior still require pnpm test:supabase:phase5.',

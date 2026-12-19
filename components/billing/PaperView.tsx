@@ -171,17 +171,19 @@ export function PaperView(props: Props) {
               <td className="px-2 py-2 text-[#5b6675]">{idx + 1}</td>
               <td className="px-2 py-2">
                 {item.description}
-                {item.taxable ? null : (
-                  <span className="text-xs text-[#5b6675]"> (non-taxable)</span>
-                )}
                 {item.details ? (
                   <div className="text-xs text-[#5b6675]">{item.details}</div>
                 ) : null}
               </td>
-              <td className="px-2 py-2 text-right">{item.quantity}</td>
-              <td className="px-2 py-2 text-right">{item.unit}</td>
+              {/* Labor: job total only — customers never see hours or rate. */}
               <td className="px-2 py-2 text-right">
-                {formatUsd(item.unit_price)}
+                {item.kind === 'labor' ? '' : item.quantity}
+              </td>
+              <td className="px-2 py-2 text-right">
+                {item.kind === 'labor' ? '' : item.unit}
+              </td>
+              <td className="px-2 py-2 text-right">
+                {item.kind === 'labor' ? '' : formatUsd(item.unit_price)}
               </td>
               <td className="px-2 py-2 text-right font-semibold">
                 {formatUsd(item.line_total)}
@@ -212,14 +214,14 @@ export function PaperView(props: Props) {
         </div>
         <dl className="space-y-1">
           <div className="flex justify-between">
-            <dt>Subtotal</dt>
-            <dd>{formatUsd(doc.subtotal)}</dd>
+            <dt>Labor</dt>
+            <dd data-testid="paper-labor">{formatUsd(doc.labor_subtotal)}</dd>
           </div>
-          <div className="flex justify-between text-[#5b6675]">
-            <dt>
-              Sales tax {doc.tax_rate}% on {formatUsd(doc.taxable_subtotal)}
-            </dt>
-            <dd>{formatUsd(doc.tax_amount)}</dd>
+          <div className="flex justify-between">
+            <dt>Supplies</dt>
+            <dd data-testid="paper-supplies">
+              {formatUsd(doc.supplies_subtotal)}
+            </dd>
           </div>
           {doc.surcharge_percent > 0 ? (
             <div className="flex justify-between text-[#5b6675]">
@@ -229,6 +231,10 @@ export function PaperView(props: Props) {
               </dd>
             </div>
           ) : null}
+          <div className="flex justify-between text-[#5b6675]">
+            <dt>Sales tax ({doc.tax_rate}%)</dt>
+            <dd data-testid="paper-tax">{formatUsd(doc.tax_amount)}</dd>
+          </div>
           {est ? (
             <>
               <div className="flex justify-between border-t-2 border-[#0a1a2f] pt-1.5 text-base font-bold">

@@ -43,6 +43,8 @@ export default async function NewEstimatePage({
     <BillingShell active="estimates" title="New estimate">
       <DocumentEditor
         kind="estimate"
+        canManage={access.canManage}
+        taxOnSurcharge={settings.tax_on_surcharge}
         customers={customers}
         crafts={crafts}
         initial={{
@@ -51,6 +53,7 @@ export default async function NewEstimatePage({
               ? sp.customer
               : '',
           tax_rate: settings.default_tax_rate,
+          labor_rate: settings.default_labor_rate,
           surcharge_percent: settings.card_surcharge_enabled
             ? settings.card_surcharge_percent
             : 0,

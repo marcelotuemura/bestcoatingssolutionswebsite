@@ -321,17 +321,21 @@ function BillingPdf(props: Props) {
             <View style={s.tr} key={item.id} wrap={false}>
               <Text style={s.cNum}>{idx + 1}</Text>
               <View style={s.cDesc}>
-                <Text>
-                  {item.description}
-                  {item.taxable ? '' : '  (non-taxable)'}
-                </Text>
+                <Text>{item.description}</Text>
                 {item.details ? (
                   <Text style={s.details}>{item.details}</Text>
                 ) : null}
               </View>
-              <Text style={s.cQty}>{item.quantity}</Text>
-              <Text style={s.cUnit}>{item.unit}</Text>
-              <Text style={s.cPrice}>{formatUsd(item.unit_price)}</Text>
+              {/* Labor: job total only — never hours or rate. */}
+              <Text style={s.cQty}>
+                {item.kind === 'labor' ? '' : String(item.quantity)}
+              </Text>
+              <Text style={s.cUnit}>
+                {item.kind === 'labor' ? '' : item.unit}
+              </Text>
+              <Text style={s.cPrice}>
+                {item.kind === 'labor' ? '' : formatUsd(item.unit_price)}
+              </Text>
               <Text style={s.cTotal}>{formatUsd(item.line_total)}</Text>
             </View>
           ))}
@@ -354,14 +358,12 @@ function BillingPdf(props: Props) {
           </View>
           <View style={s.totals}>
             <View style={s.totalRow}>
-              <Text>Subtotal</Text>
-              <Text>{formatUsd(doc.subtotal)}</Text>
+              <Text>Labor</Text>
+              <Text>{formatUsd(doc.labor_subtotal)}</Text>
             </View>
             <View style={s.totalRow}>
-              <Text>
-                Sales tax ({doc.tax_rate}% on {formatUsd(doc.taxable_subtotal)})
-              </Text>
-              <Text>{formatUsd(doc.tax_amount)}</Text>
+              <Text>Supplies</Text>
+              <Text>{formatUsd(doc.supplies_subtotal)}</Text>
             </View>
             {doc.surcharge_percent > 0 ? (
               <View style={s.totalRow}>
@@ -369,6 +371,10 @@ function BillingPdf(props: Props) {
                 <Text>{formatUsd(doc.surcharge_amount)}</Text>
               </View>
             ) : null}
+            <View style={s.totalRow}>
+              <Text>Sales tax ({doc.tax_rate}%)</Text>
+              <Text>{formatUsd(doc.tax_amount)}</Text>
+            </View>
             {isEstimate ? (
               <>
                 <View style={s.grand}>

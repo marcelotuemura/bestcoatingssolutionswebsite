@@ -15,6 +15,9 @@ export type BillingSettings = {
   invoice_terms: string;
   estimate_valid_days: number;
   invoice_due_days: number;
+  default_labor_rate: number;
+  default_markup_percent: number;
+  tax_on_surcharge: boolean;
 };
 
 export type Customer = {
@@ -58,6 +61,7 @@ export type LineItem = {
   unit_price: number;
   taxable: boolean;
   line_total: number;
+  supply_id: string | null;
 };
 
 export type EstimateStatus =
@@ -83,6 +87,9 @@ type DocBase = {
   /** Card surcharge %, editable per document (0 = none). */
   surcharge_percent: number;
   surcharge_amount: number;
+  labor_rate: number;
+  labor_subtotal: number;
+  supplies_subtotal: number;
   total: number;
   public_token: string;
   sent_at: string | null;

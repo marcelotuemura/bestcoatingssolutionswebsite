@@ -28,14 +28,18 @@ export function formatUsd(value: number | string | null | undefined): string {
 export type DraftLine = {
   readonly quantity: number;
   readonly unitPrice: number;
-  readonly taxable: boolean;
+  /** 'labor' lines are hours × rate; everything else counts as supplies. */
+  readonly kind?: string;
 };
 
 export type DocumentTotals = {
   readonly subtotal: number;
-  readonly taxableSubtotal: number;
-  readonly taxAmount: number;
+  readonly laborSubtotal: number;
+  readonly suppliesSubtotal: number;
   readonly surchargeAmount: number;
+  /** What the tax is figured on: subtotal (+ surcharge by default). */
+  readonly taxBase: number;
+  readonly taxAmount: number;
   readonly total: number;
 };
 
@@ -44,32 +48,41 @@ export function lineTotal(line: Pick<DraftLine, 'quantity' | 'unitPrice'>) {
   return roundCents(qty * roundCents(line.unitPrice));
 }
 
+/** Sell price of a supply: cost × (1 + markup), to the cent. */
+export function sellPrice(unitCost: number, markupPercent: number): number {
+  return roundCents(roundCents(unitCost) * (1 + markupPercent / 100));
+}
+
 /**
- * Subtotal, tax, card surcharge and total, in that order. The surcharge is a
- * percentage of subtotal + tax, like billing_recompute_* in the database.
+ * Labor + supplies → surcharge (on the subtotal) → tax (on subtotal +
+ * surcharge, unless taxOnSurcharge is off) → total. Mirrors
+ * billing_recompute_* in the database.
  */
 export function computeTotals(
   lines: readonly DraftLine[],
   taxRatePercent: number,
   surchargePercent = 0,
+  taxOnSurcharge = true,
 ): DocumentTotals {
   let subtotal = 0;
-  let taxableSubtotal = 0;
+  let laborSubtotal = 0;
   for (const line of lines) {
     const t = lineTotal(line);
     subtotal = roundCents(subtotal + t);
-    if (line.taxable) taxableSubtotal = roundCents(taxableSubtotal + t);
+    if ((line.kind ?? 'labor') === 'labor')
+      laborSubtotal = roundCents(laborSubtotal + t);
   }
-  const taxAmount = roundCents((taxableSubtotal * taxRatePercent) / 100);
-  const surchargeAmount = roundCents(
-    ((subtotal + taxAmount) * surchargePercent) / 100,
-  );
+  const surchargeAmount = roundCents((subtotal * surchargePercent) / 100);
+  const taxBase = roundCents(subtotal + (taxOnSurcharge ? surchargeAmount : 0));
+  const taxAmount = roundCents((taxBase * taxRatePercent) / 100);
   return {
     subtotal,
-    taxableSubtotal,
-    taxAmount,
+    laborSubtotal,
+    suppliesSubtotal: roundCents(subtotal - laborSubtotal),
     surchargeAmount,
-    total: roundCents(subtotal + taxAmount + surchargeAmount),
+    taxBase,
+    taxAmount,
+    total: roundCents(subtotal + surchargeAmount + taxAmount),
   };
 }
 

@@ -18,6 +18,7 @@ import {
   getPaymentLink,
   getSettings,
   getCustomer,
+  customerSafeBundle,
 } from '@/lib/billing/repo';
 import {
   createCheckoutSession,
@@ -93,7 +94,7 @@ export async function sendEstimate(
         ? `${base}${estimatePayPath(doc.public_token)}`
         : null,
     });
-    const pdf = await renderEstimatePdf(bundle);
+    const pdf = await renderEstimatePdf(customerSafeBundle(bundle));
     const result = await sendBillingEmail({
       to: bundle.customer.email,
       ...mail,
@@ -130,7 +131,7 @@ export async function sendInvoice(
       viewUrl: `${base}${invoicePublicPath(doc.public_token)}`,
       payUrl: payable ? `${base}${invoicePayPath(doc.public_token)}` : null,
     });
-    const pdf = await renderInvoicePdf(bundle);
+    const pdf = await renderInvoicePdf(customerSafeBundle(bundle));
     const result = await sendBillingEmail({
       to: bundle.customer.email,
       ...mail,

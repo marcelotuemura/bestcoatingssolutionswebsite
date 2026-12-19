@@ -92,22 +92,21 @@ async function draftEstimate(
   await editor.getByLabel('Line 1 type').selectOption('materials');
   await editor.getByLabel('Line 1 quantity').fill('2');
   await editor.getByLabel('Line 1 price').fill('50');
-  await editor.getByRole('button', { name: '+ Add line' }).click();
+  await editor.getByRole('button', { name: '+ Add labor' }).click();
   await editor
     .getByLabel('Line 2 description')
     .fill('Compound, polish and apply coating');
   await editor.getByLabel('Line 2 quantity').fill('4');
-  await editor.getByLabel('Line 2 unit').fill('hr');
+  await expect(editor.getByLabel('Line 2 unit')).toHaveValue('hr');
   await editor.getByLabel('Line 2 price').fill('50');
-  await editor.getByLabel('Line 2 taxable').uncheck();
-  // 2×50 taxable + 4×50 labor (not taxed) + 7% tax on 100 = 307.00,
-  // then the default 3% surcharge line on 307.00 = 9.21 → 316.21
+  // Owner sets the labor rate per line: 4 h × 50 = 200 labor, 2 × 50 = 100 supplies.
+  // 300 → surcharge 3% = 9.00 → tax 7% of 309 = 21.63 → total 330.63
   await expect(editor.locator('#surcharge')).toHaveValue('3');
-  await expect(editor.getByTestId('editor-surcharge')).toHaveText('$9.21');
-  await expect(editor.getByTestId('editor-total')).toHaveText('$316.21');
+  await expect(editor.getByTestId('editor-surcharge')).toHaveText('$9.00');
+  await expect(editor.getByTestId('editor-total')).toHaveText('$330.63');
   // Deposit popup defaults to 50% of the total
   await expect(editor.locator('#deposit')).toHaveValue('50');
-  await expect(editor.getByTestId('editor-deposit')).toHaveText('$158.11');
+  await expect(editor.getByTestId('editor-deposit')).toHaveText('$165.32');
   await editor.getByRole('button', { name: 'Save draft' }).click();
   await expect(page).toHaveURL(/\/media\/billing\/estimates\/[0-9a-f-]{36}/);
   return page.url().split('/').pop()!.split('?')[0]!;
@@ -165,22 +164,22 @@ test('billing: estimate → deposit by card → work order → invoice → paid 
 
   // Customer page: the surcharge is a line on the estimate itself
   await page.goto(estimateViewUrl);
-  await expect(page.getByTestId('paper-surcharge')).toHaveText('$9.21');
+  await expect(page.getByTestId('paper-surcharge')).toHaveText('$9.00');
   await expect(page.getByTestId('paper')).toContainText('Surcharge (3%)');
   await expect(page.getByTestId('customer-actions')).not.toContainText(
     'surcharge',
   );
   await expect(page.getByTestId('pay-deposit')).toHaveText(
-    'Pay $158.11 deposit',
+    'Pay $165.32 deposit',
   );
 
   // Pay the deposit (local Stripe stand-in)
   await page.goto(payDepositUrl);
   await expect(page.getByTestId('fake-checkout')).toBeVisible();
   // Charged once: no second surcharge at checkout
-  await expect(page.getByTestId('fake-amount')).toHaveText('$158.11');
+  await expect(page.getByTestId('fake-amount')).toHaveText('$165.32');
   await expect(page.getByTestId('fake-surcharge')).toHaveCount(0);
-  await expect(page.getByTestId('fake-total')).toHaveText('$158.11');
+  await expect(page.getByTestId('fake-total')).toHaveText('$165.32');
   await page.getByTestId('fake-pay').click();
   await expect(page.getByTestId('customer-paid')).toBeVisible();
   // Paying the deposit counted as accepting
@@ -207,9 +206,9 @@ test('billing: estimate → deposit by card → work order → invoice → paid 
   );
   const invoiceId = page.url().split('/').pop()!.split('?')[0]!;
   await page.goto(`/media/billing/invoices/${invoiceId}?view=paper`);
-  await expect(page.getByTestId('paper-surcharge')).toHaveText('$9.21');
-  await expect(page.getByTestId('paper-total')).toHaveText('$316.21');
-  await expect(page.getByTestId('paper-balance')).toHaveText('$158.10');
+  await expect(page.getByTestId('paper-surcharge')).toHaveText('$9.00');
+  await expect(page.getByTestId('paper-total')).toHaveText('$330.63');
+  await expect(page.getByTestId('paper-balance')).toHaveText('$165.31');
   await expect(page.getByTestId('paper')).toContainText(
     '2019 Sea Ray Sundancer 320',
   );
@@ -223,9 +222,9 @@ test('billing: estimate → deposit by card → work order → invoice → paid 
 
   // Customer pays the balance by link
   await page.goto(payUrl);
-  await expect(page.getByTestId('fake-amount')).toHaveText('$158.10');
+  await expect(page.getByTestId('fake-amount')).toHaveText('$165.31');
   await expect(page.getByTestId('fake-surcharge')).toHaveCount(0);
-  await expect(page.getByTestId('fake-total')).toHaveText('$158.10');
+  await expect(page.getByTestId('fake-total')).toHaveText('$165.31');
   await page.getByTestId('fake-pay').click();
   await expect(page.getByTestId('invoice-paid-banner')).toBeVisible();
 
@@ -256,7 +255,7 @@ test('billing: estimate → deposit by card → work order → invoice → paid 
     'Test refund completed',
   );
   await expect(page.getByTestId('status').first()).toHaveText('partially paid');
-  await expect(page.getByTestId('paper-balance')).toHaveText('$158.11');
+  await expect(page.getByTestId('paper-balance')).toHaveText('$165.32');
 });
 
 test('billing: surcharge line is editable per document, 0% removes it', async ({
@@ -277,23 +276,23 @@ test('billing: surcharge line is editable per document, 0% removes it', async ({
   const editor = page.getByTestId('estimate-editor');
   await editor.locator('#surcharge').fill('0');
   await expect(editor.getByTestId('editor-surcharge')).toHaveText('$0.00');
-  await expect(editor.getByTestId('editor-total')).toHaveText('$307.00');
-  await expect(editor.getByTestId('editor-deposit')).toHaveText('$153.50');
+  await expect(editor.getByTestId('editor-total')).toHaveText('$321.00');
+  await expect(editor.getByTestId('editor-deposit')).toHaveText('$160.50');
   await editor.getByRole('button', { name: 'Save draft' }).click();
   await expect(page).toHaveURL(/ok=Saved/);
   await page.goto(`/media/billing/estimates/${estimateId}?view=paper`);
-  await expect(page.getByTestId('paper-total')).toHaveText('$307.00');
+  await expect(page.getByTestId('paper-total')).toHaveText('$321.00');
   await expect(page.getByTestId('paper-surcharge')).toHaveCount(0);
 
-  // A different percentage: 2.5% of 307.00 = 7.68 → 314.68
+  // A different percentage: 2.5% of 300 = 7.50; tax 7% of 307.50 = 21.53 → 329.03
   await page.goto(`/media/billing/estimates/${estimateId}`);
   await editor.locator('#surcharge').fill('2.5');
-  await expect(editor.getByTestId('editor-surcharge')).toHaveText('$7.68');
+  await expect(editor.getByTestId('editor-surcharge')).toHaveText('$7.50');
   await editor.getByRole('button', { name: 'Save draft' }).click();
   await expect(page).toHaveURL(/ok=Saved/);
   await page.goto(`/media/billing/estimates/${estimateId}?view=paper`);
-  await expect(page.getByTestId('paper-surcharge')).toHaveText('$7.68');
-  await expect(page.getByTestId('paper-total')).toHaveText('$314.68');
+  await expect(page.getByTestId('paper-surcharge')).toHaveText('$7.50');
+  await expect(page.getByTestId('paper-total')).toHaveText('$329.03');
 });
 
 test('billing: customer accepts by typing their name', async ({ page }) => {
@@ -393,6 +392,7 @@ async function fillOneLine(
 ) {
   const editor = page.getByTestId(`${kind}-editor`);
   await editor.locator('#title').fill(`Staff ${kind}`);
+  await editor.getByLabel('Line 1 type').selectOption('other');
   await editor.getByLabel('Line 1 description').fill('Gelcoat repair');
   await editor.getByLabel('Line 1 quantity').fill('2');
   await editor.getByLabel('Line 1 price').fill(price);
@@ -560,4 +560,146 @@ test('billing: invoice staff sees own work only, asks for access, approver appro
   await page.goto(`/media/billing/invoices/${staffInvoiceId}`);
   await expect(page.getByTestId('status').first()).toHaveText('partially paid');
   await staff.close();
+});
+
+test('billing: supplies catalog, hourly labor, staff sees sell price only, customer sees no hours/rate/cost', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(180_000);
+  const stamp = Date.now();
+  const sku = `CER-${stamp}`;
+
+  // Owner: supplier + catalog item (cost 10, default markup 30% → sell 13.00).
+  await login(page);
+  await page.goto('/media/billing/supplies');
+  await page.getByLabel('Supplier name').fill(`West Marine ${stamp}`);
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByTestId('flash-ok')).toContainText('Supplier added');
+  await page.locator('#sku').fill(sku);
+  await page.locator('#unit').fill('kit');
+  await page
+    .locator('#supply-description')
+    .fill(`Ceramic coating kit ${stamp}`);
+  await page
+    .locator('#supplier_id')
+    .selectOption({ label: `West Marine ${stamp}` });
+  await page.locator('#unit_cost').fill('10');
+  await page.getByRole('button', { name: 'Add supply' }).click();
+  await expect(page.getByTestId('supplies-table')).toContainText(sku);
+  await expect(page.getByTestId('supplies-table')).toContainText('$13.00');
+  await shot(page, 'supplies-1-owner-catalog');
+
+  // Staff session.
+  const staff = await browser.newContext({ baseURL });
+  const url = new URL(baseURL!);
+  await staff.addCookies([
+    {
+      name: 'bcs_media_session',
+      value: await staffToken(`staff-sup-${stamp}`),
+      domain: url.hostname,
+      path: '/media',
+    },
+  ]);
+  const sp = await staff.newPage();
+  expect((await sp.goto('/media/billing/supplies'))?.status()).toBe(404);
+  expect((await sp.goto('/media/billing/settings'))?.status()).toBe(404);
+  await sp.goto('/media/billing/estimates/new');
+  await expect(
+    sp.getByRole('navigation', { name: 'Billing' }),
+  ).not.toContainText('Supplies');
+
+  await sp.getByTestId('customer-search').fill(`Labor Customer ${stamp}`);
+  await sp.getByRole('button', { name: /New customer/ }).click();
+  await sp.locator('#new-email').fill(`labor.${stamp}@example.test`);
+  await sp.getByRole('button', { name: 'Save customer' }).click();
+  const editor = sp.getByTestId('estimate-editor');
+  await expect(sp.getByTestId('customer-card-name')).toHaveText(
+    `Labor Customer ${stamp}`,
+  );
+  // Rate and tax are fixed for staff.
+  await expect(editor.locator('#labor-rate')).toHaveValue('130');
+  await expect(editor.locator('#labor-rate')).toHaveAttribute('readonly', '');
+  await expect(editor.locator('#tax')).toHaveValue('7');
+  await expect(editor.locator('#tax')).toHaveAttribute('readonly', '');
+  await editor.locator('#title').fill('Hull compound and ceramic');
+  await editor
+    .getByLabel('Line 1 description')
+    .fill('Compound and polish hull');
+  await editor.getByLabel('Line 1 quantity').fill('6.5');
+  await expect(editor.getByLabel('Line 1 price')).toHaveValue('130.00');
+  await expect(editor.getByLabel('Line 1 price')).toHaveAttribute(
+    'readonly',
+    '',
+  );
+  // Add a supply from the catalog: sell price only.
+  await editor.getByTestId('add-supply').click();
+  await editor.getByLabel('Search supplies').fill(sku);
+  await editor
+    .getByTestId('supply-picker')
+    .getByRole('button', { name: new RegExp(`Ceramic coating kit ${stamp}`) })
+    .click();
+  await expect(editor.getByLabel('Line 2 price')).toHaveValue('13.00');
+  await expect(editor.getByTestId('supply-cost')).toHaveCount(0);
+  await expect(editor).not.toContainText('$10.00');
+  await expect(editor).not.toContainText('West Marine');
+  // 845 labor + 13 supplies = 858; surcharge 25.74; tax 7% of 883.74 = 61.86; total 945.60
+  await expect(editor.getByTestId('editor-labor')).toHaveText('$845.00');
+  await expect(editor.getByTestId('editor-supplies')).toHaveText('$13.00');
+  await expect(editor.getByTestId('editor-surcharge')).toHaveText('$25.74');
+  await expect(editor.getByTestId('editor-tax')).toHaveText('$61.86');
+  await expect(editor.getByTestId('editor-total')).toHaveText('$945.60');
+  await shot(sp, 'supplies-2-staff-estimate-editor');
+  await editor.getByRole('button', { name: 'Save draft' }).click();
+  await expect(sp).toHaveURL(/\/media\/billing\/estimates\/[0-9a-f-]{36}/);
+  const estId = sp.url().split('/').pop()!.split('?')[0]!;
+  await expect(sp.getByTestId('editor-total')).toHaveText('$945.60');
+
+  // Staff sends; the customer page shows job totals, never hours/rate/cost.
+  await sp.goto(`/media/billing/estimates/${estId}?view=paper`);
+  await sp.getByTestId('send-estimate').click();
+  await expect(sp.getByTestId('status').first()).toHaveText('sent');
+  await expect(sp.getByTestId('margin-panel')).toHaveCount(0);
+  const publicUrl = await sp.getByTestId('estimate-public-url').inputValue();
+  await staff.close();
+
+  await page.goto(publicUrl);
+  const paper = page.getByTestId('paper');
+  await expect(paper).toContainText('Compound and polish hull');
+  await expect(paper).toContainText('$845.00');
+  await expect(page.getByTestId('paper-total')).toHaveText('$945.60');
+  await expect(page.getByTestId('paper-tax')).toHaveText('$61.86');
+  const visible = await page.locator('body').innerText();
+  for (const leak of [
+    '6.5',
+    '$130',
+    '130.00',
+    'West Marine',
+    '$10.00',
+    'markup',
+    sku,
+  ]) {
+    expect(visible, `customer page shows "${leak}"`).not.toContain(leak);
+  }
+  const html = await (await page.request.get(publicUrl)).text();
+  expect(html).not.toMatch(/quantity\\?":\s*6\.5/);
+  expect(html).not.toMatch(/unit_price\\?":\s*130/);
+  expect(html).not.toMatch(/labor_rate\\?":\s*[1-9]/);
+  expect(html).not.toMatch(/unit_cost|markup_percent|West Marine/);
+  await shot(page, 'supplies-3-customer-page');
+  const pdf = await page.request.get(`${publicUrl}/pdf`);
+  expect(pdf.status()).toBe(200);
+  if (SHOTS) {
+    const { writeFile } = await import('node:fs/promises');
+    await writeFile(
+      path.join(SHOTS, 'supplies-4-customer.pdf'),
+      await pdf.body(),
+    );
+  }
+
+  // Owner sees the margin (cost 10 vs sell 13).
+  await page.goto(`/media/billing/estimates/${estId}`);
+  await expect(page.getByTestId('margin-amount')).toContainText('$3.00');
+  await shot(page, 'supplies-5-owner-margin');
 });

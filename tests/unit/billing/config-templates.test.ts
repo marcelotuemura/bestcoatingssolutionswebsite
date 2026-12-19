@@ -86,6 +86,9 @@ const settings: BillingSettings = {
   invoice_terms: '',
   estimate_valid_days: 30,
   invoice_due_days: 30,
+  default_labor_rate: 130,
+  default_markup_percent: 30,
+  tax_on_surcharge: true,
 };
 const customer = {
   id: 'c1',

@@ -25,6 +25,7 @@ import {
 } from '@/components/billing/DocPanels';
 import { DocumentEditor } from '@/components/billing/DocumentEditor';
 import { PaperView } from '@/components/billing/PaperView';
+import { MarginPanel } from '@/components/billing/MarginPanel';
 import { requireBillingPage } from '@/lib/billing/access';
 import { billingBaseUrl } from '@/lib/billing/config';
 import {
@@ -33,6 +34,8 @@ import {
 } from '@/lib/billing/db';
 import { formatUsd } from '@/lib/billing/money';
 import {
+  getLineCosts,
+  getMargin,
   getEstimateBundle,
   listCrafts,
   listCustomers,
@@ -69,15 +72,19 @@ export default async function EstimatePage({
       'select id, number from public.billing_invoices where estimate_id = $1 limit 1',
       [id],
     );
+    const costs = access.canManage ? await getLineCosts(c, 'estimate', id) : {};
+    const margin = access.canManage ? await getMargin(c, 'estimate', id) : null;
     return {
       bundle,
+      costs,
+      margin,
       invoice: (inv.rows[0] ?? null) as { id: string; number: string } | null,
       customers: editing ? await listCustomers(c) : [],
       crafts: editing ? await listCrafts(c) : [],
     };
   });
   if (!data) notFound();
-  const { bundle, customers, crafts, invoice } = data;
+  const { bundle, costs, margin, customers, crafts, invoice } = data;
   const e = bundle.doc;
   const editing = e.status === 'draft' && access.canEdit && sp.view !== 'paper';
   const publicUrl = `${billingBaseUrl()}${estimatePublicPath(e.public_token)}`;
@@ -160,6 +167,9 @@ export default async function EstimatePage({
       {editing ? (
         <DocumentEditor
           kind="estimate"
+          canManage={access.canManage}
+          costs={costs}
+          taxOnSurcharge={bundle.settings.tax_on_surcharge}
           customers={customers}
           crafts={crafts}
           initial={{
@@ -170,6 +180,7 @@ export default async function EstimatePage({
             notes: e.notes,
             terms: e.terms,
             tax_rate: e.tax_rate,
+            labor_rate: e.labor_rate,
             surcharge_percent: e.surcharge_percent,
             valid_until: e.valid_until,
             deposit_mode: e.deposit_mode,
@@ -239,6 +250,7 @@ export default async function EstimatePage({
               canManage={access.canManage}
               returnTo={`/media/billing/estimates/${e.id}`}
             />
+            {margin ? <MarginPanel margin={margin} /> : null}
             <ActivityPanel activity={bundle.activity} emails={bundle.emails} />
             {access.canManage &&
             e.status !== 'void' &&

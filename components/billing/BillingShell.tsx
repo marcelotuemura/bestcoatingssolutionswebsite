@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { mediaLogoutAction } from '@/app/media/actions';
+import { resolveMediaTrustedActor } from '@/lib/media-intelligence/auth/session';
 
 /*
  * Billing is a working ledger: white paper, navy ink, one blue accent, thin
@@ -17,12 +18,16 @@ const tabs = [
     key: 'work-orders',
   },
   { href: '/media/billing/invoices', label: 'Invoices', key: 'invoices' },
+  { href: '/media/billing/supplies', label: 'Supplies', key: 'supplies' },
   { href: '/media/billing/settings', label: 'Settings', key: 'settings' },
 ] as const;
 
+/** Catalog costs and settings are for the owner and administrators. */
+const MANAGER_TABS = new Set<string>(['supplies', 'settings']);
+
 export type BillingTab = (typeof tabs)[number]['key'];
 
-export function BillingShell({
+export async function BillingShell({
   active,
   title,
   actions,
@@ -35,6 +40,10 @@ export function BillingShell({
   readonly children: ReactNode;
   readonly notice?: ReactNode;
 }) {
+  const session = await resolveMediaTrustedActor();
+  const roles = session.ok ? session.actor.roles : [];
+  const manager = roles.includes('owner') || roles.includes('administrator');
+  const visibleTabs = tabs.filter((t) => manager || !MANAGER_TABS.has(t.key));
   return (
     <div className="billing min-h-screen bg-[#f4f6f8] text-[#0a1a2f] [font-variant-numeric:tabular-nums] [color-scheme:light] [&_table]:[font-size:inherit] [&_table]:[color:inherit]">
       <header className="border-b border-[#d7dde4] bg-white">
@@ -61,7 +70,7 @@ export function BillingShell({
           aria-label="Billing"
           className="mx-auto mt-3 flex max-w-6xl gap-1 overflow-x-auto px-4 sm:px-6"
         >
-          {tabs.map((t) => (
+          {visibleTabs.map((t) => (
             <Link
               key={t.key}
               href={t.href}
