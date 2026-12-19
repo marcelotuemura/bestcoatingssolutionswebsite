@@ -1,3 +1,4 @@
+import { pagePhotos } from '@/config/page-photos';
 import { ServiceAreaPage } from '@/components/service-area/ServiceAreaPage';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { isLocale, type Locale } from '@/i18n/config';
@@ -21,6 +22,7 @@ export async function generateMetadata({
     path: '/service-area',
     title: dictionary.phase5.serviceArea.metaTitle,
     description: dictionary.phase5.serviceArea.metaDescription,
+    photo: pagePhotos.serviceArea,
   });
 }
 

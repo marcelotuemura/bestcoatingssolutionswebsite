@@ -14,6 +14,7 @@ import { Breadcrumbs, EstimateCtaBand, PageHero } from '@/components/marketing';
 import type { Dictionary } from '@/i18n/get-dictionary';
 import type { Locale } from '@/i18n/config';
 import { localePath } from '@/i18n/path';
+import { listMarineServiceSummaries } from '@/content/marine-services';
 
 export function ServiceAreaPage({
   locale,
@@ -159,6 +160,31 @@ export function ServiceAreaPage({
               </li>
             ))}
           </ul>
+          <nav
+            aria-label={
+              locale === 'es' ? 'Servicios marinos' : 'Marine services'
+            }
+            className="mt-8"
+            data-testid="service-area-service-links"
+          >
+            <h2 className="text-text-primary text-base font-semibold">
+              {locale === 'es'
+                ? 'Servicios marinos en el sur de Florida'
+                : 'Marine services in South Florida'}
+            </h2>
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+              {listMarineServiceSummaries(locale).map((service) => (
+                <li key={service.slug}>
+                  <Link
+                    href={localePath(locale, `/services/${service.slug}`)}
+                    className="text-text-secondary hover:text-text-primary focus-visible:ring-electric-500 rounded text-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+                  >
+                    {service.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
         </Container>
       </Section>
 

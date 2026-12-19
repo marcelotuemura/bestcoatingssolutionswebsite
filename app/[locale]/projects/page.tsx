@@ -1,3 +1,4 @@
+import { pagePhotos } from '@/config/page-photos';
 import { ProjectsPage } from '@/components/projects/ProjectsPage';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { isLocale, type Locale } from '@/i18n/config';
@@ -21,6 +22,7 @@ export async function generateMetadata({
     path: '/projects',
     title: dictionary.phase5.projects.metaTitle,
     description: dictionary.phase5.projects.metaDescription,
+    photo: pagePhotos.projects,
   });
 }
 

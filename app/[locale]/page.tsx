@@ -1,3 +1,4 @@
+import { buildPageMetadata } from '@/lib/seo/page-metadata';
 import { HomePage } from '@/components/home/HomePage';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { isLocale, type Locale } from '@/i18n/config';
@@ -15,18 +16,13 @@ export async function generateMetadata({
   }
   const dictionary = await getDictionary(raw);
   return {
-    title: {
-      absolute: dictionary.meta.titleDefault,
-    },
-    description: dictionary.meta.description,
-    alternates: {
-      canonical: `/${raw}`,
-      languages: {
-        en: '/en',
-        es: '/es',
-        'x-default': '/en',
-      },
-    },
+    ...buildPageMetadata({
+      locale: raw,
+      path: '/',
+      title: dictionary.meta.titleDefault,
+      description: dictionary.meta.description,
+    }),
+    title: { absolute: dictionary.meta.titleDefault },
   };
 }
 
