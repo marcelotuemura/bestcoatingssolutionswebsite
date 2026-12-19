@@ -92,8 +92,12 @@ export async function createCheckoutSession(
   const session = await stripe().checkout.sessions.create(
     {
       mode: 'payment',
-      // Card only: the surcharge applies to card payments.
+      // Card only: the surcharge applies to card payments. Link is switched
+      // off because it can pay from a bank account (or Klarna) and would
+      // still carry the card surcharge. Apple Pay / Google Pay stay: they are
+      // always card-funded.
       allowed_payment_method_types: ['card'],
+      wallet_options: { link: { display: 'never' } },
       line_items: lineItems,
       customer_email: input.customerEmail || undefined,
       client_reference_id: input.link.id,
