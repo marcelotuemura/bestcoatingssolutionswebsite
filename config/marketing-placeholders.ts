@@ -9,9 +9,9 @@ export const marketingPlaceholders = {
     note: 'Authentic BCS Formula marine project photography — see config/marine-photography.ts.',
   },
   aviationHero: {
-    src: '/brand/aviation-silhouette.svg',
+    src: '/images/home/art-aviation-hangar.webp',
     temporary: true as const,
-    note: 'Decorative silhouette — aviation preview only.',
+    note: 'Labeled illustration, not BCS work — replace with real aircraft photos when available.',
   },
   serviceHero: {
     src: '/brand/marine-silhouette.svg',

@@ -3,8 +3,8 @@ import Link from 'next/link';
 import {
   getApprovedServiceAreaLocations,
   getApprovedServiceAreaNotes,
-  serviceAreaConfig,
 } from '@/config/service-area';
+import { ServiceAreaMap } from '@/components/map/ServiceAreaMap';
 import { shouldShowMarinaDirectory } from '@/config/marinas';
 import { routes } from '@/config/routes';
 import { Container } from '@/components/ui/Container';
@@ -30,10 +30,6 @@ export function ServiceAreaPage({
     (item) => item.kind === 'region' || item.kind === 'primary',
   );
   const additional = locations.filter((item) => item.id !== primary?.id);
-  const mapLabel =
-    locale === 'es'
-      ? serviceAreaConfig.map.labelEs
-      : serviceAreaConfig.map.labelEn;
 
   return (
     <main id="main-content">
@@ -120,16 +116,7 @@ export function ServiceAreaPage({
           <Heading as="h2" id="map-heading">
             {copy.mapHeading}
           </Heading>
-          <div
-            className="border-navy-700 bg-navy-950/50 mt-4 flex min-h-48 max-w-3xl items-center justify-center rounded-2xl border p-6"
-            data-testid="service-area-map-placeholder"
-            role="img"
-            aria-label={mapLabel}
-          >
-            <p className="text-silver-400 text-center text-sm text-pretty">
-              {mapLabel}
-            </p>
-          </div>
+          <ServiceAreaMap locale={locale} />
           {!shouldShowMarinaDirectory() ? (
             <p
               className="text-silver-500 mt-4 max-w-3xl text-sm text-pretty"

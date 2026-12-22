@@ -1,3 +1,4 @@
+import { pagePhotos } from '@/config/page-photos';
 import Link from 'next/link';
 import { faqCategories } from '@/config/faq';
 import { routes } from '@/config/routes';
@@ -37,7 +38,13 @@ export function FaqCenterPage({
         </Container>
       </Section>
 
-      <PageHero eyebrow={copy.eyebrow} title={copy.title} lead={copy.lead} />
+      <PageHero
+        eyebrow={copy.eyebrow}
+        title={copy.title}
+        lead={copy.lead}
+        photo={pagePhotos.faq}
+        locale={locale}
+      />
 
       <Section aria-labelledby="faq-categories-heading">
         <Container>

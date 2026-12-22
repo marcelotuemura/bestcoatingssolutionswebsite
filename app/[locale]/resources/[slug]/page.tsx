@@ -1,3 +1,4 @@
+import { resourcePhoto } from '@/config/page-photos';
 import { ResourceDetailPage } from '@/components/resources/ResourceDetailPage';
 import { getPublishedResources, getResourceBySlug } from '@/content/resources';
 import { siteConfig } from '@/config/site';
@@ -36,6 +37,7 @@ export async function generateMetadata({
     path: `/resources/${slug}`,
     title: copy.metaTitle,
     description: copy.metaDescription,
+    photo: resourcePhoto(slug),
   });
 }
 
@@ -68,7 +70,7 @@ export default async function Page({
     dateModified: resource.updatedAt,
     authorName: resource.authorDisplayName,
     inLanguage: locale,
-    image: `${siteConfig.url}${ogImageFor(locale).url}`,
+    image: `${siteConfig.url}${ogImageFor(locale, resourcePhoto(slug)).url}`,
   });
 
   return (

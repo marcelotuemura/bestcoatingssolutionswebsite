@@ -17,10 +17,7 @@ import {
   isPubliclyPublishable,
   publicationStatuses,
 } from '@/config/publication';
-import {
-  getApprovedServiceAreaLocations,
-  serviceAreaConfig,
-} from '@/config/service-area';
+import { getApprovedServiceAreaLocations } from '@/config/service-area';
 import {
   getPublishedTestimonials,
   hasApprovedTestimonials,
@@ -186,7 +183,6 @@ describe('service area filtering', () => {
     expect(approved.every((l) => l.ownerApprovalStatus === 'approved')).toBe(
       true,
     );
-    expect(serviceAreaConfig.map.treatment).toBe('placeholder');
     expect(shouldShowMarinaDirectory()).toBe(false);
   });
 });

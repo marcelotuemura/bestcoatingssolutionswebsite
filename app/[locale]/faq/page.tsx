@@ -1,3 +1,4 @@
+import { pagePhotos } from '@/config/page-photos';
 import { FaqCenterPage } from '@/components/faq/FaqCenterPage';
 import { getAllFaqItems, getFaqCategories } from '@/content/faq';
 import { getDictionary } from '@/i18n/get-dictionary';
@@ -22,6 +23,7 @@ export async function generateMetadata({
     path: '/faq',
     title: dictionary.phase5.faq.metaTitle,
     description: dictionary.phase5.faq.metaDescription,
+    photo: pagePhotos.faq,
   });
 }
 

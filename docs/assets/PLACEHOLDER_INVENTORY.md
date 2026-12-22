@@ -8,7 +8,7 @@ Visible UI labels must include clear wording such as **Placeholder Image**, **Fu
 |-------|------|---------|--------------|
 | Temporary logo | `public/brand/bcs-logo-temporary.svg` | Hero logo reveal | Final BCS logo SVG (owner) |
 | Marine silhouette | `public/brand/marine-silhouette.svg` | Homepage / service atmosphere only | Marine division hero now uses Formula photos in `public/images/marine/` |
-| Aviation silhouette | `public/brand/aviation-silhouette.svg` | Aviation preview atmosphere | Approved aviation photography (when operational) |
+| Aviation illustrations | `public/images/home/art-aviation-hangar.*`, `art-aviation-finish.*` | Aviation page hero and homepage aviation block; computer-drawn, always labeled "Illustration", never BCS work | Approved photos of real BCS aircraft work |
 | Before/after gradients | CSS in `BeforeAfterSlider` | Interactive demo only | Matched before/after photo pair |
 | Featured project copy | `i18n` `home.featured.*` | Case-study structure demo | Real approved case study |
 | Marine division hero | `config/marine-photography.ts` | Authentic Formula project WebP | Keep / expand with more owner albums |

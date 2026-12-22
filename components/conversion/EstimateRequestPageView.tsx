@@ -1,3 +1,4 @@
+import { pagePhotos } from '@/config/page-photos';
 import { Container } from '@/components/ui/Container';
 import { Heading } from '@/components/ui/Heading';
 import { Section } from '@/components/ui/Section';
@@ -31,7 +32,13 @@ export function EstimateRequestPageView({
         </Container>
       </Section>
 
-      <PageHero eyebrow={copy.eyebrow} title={copy.title} lead={copy.lead} />
+      <PageHero
+        eyebrow={copy.eyebrow}
+        title={copy.title}
+        lead={copy.lead}
+        photo={pagePhotos.estimate}
+        locale={locale}
+      />
 
       <Section>
         <Container>

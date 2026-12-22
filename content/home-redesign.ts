@@ -8,7 +8,8 @@
  * always credited, never shown as BCS work. See docs/photo-credits/HCB_YACHTS.md.
  */
 
-export type PhotoOwner = 'bcs' | 'hcb';
+/** 'art' = illustration made for this site: always labeled, never BCS work. */
+export type PhotoOwner = 'bcs' | 'hcb' | 'art';
 
 export interface HomePhoto {
   /** File stem in /public/images/home (both .avif and .webp exist). */
@@ -87,6 +88,8 @@ export interface HomeRedesignContent {
     readonly body: string;
     readonly limits: string;
     readonly cta: string;
+    readonly photo: HomePhoto;
+    readonly photoLabel: string;
   };
   readonly area: {
     readonly title: string;
@@ -290,6 +293,12 @@ export const homeRedesignEn: HomeRedesignContent = {
     limits:
       "We are not an authorized aviation maintenance facility and don't book regulated maintenance.",
     cta: 'About aviation work',
+    photo: photo(
+      'art-aviation-finish',
+      'Illustration of a white and navy business jet, close up',
+      'art',
+    ),
+    photoLabel: 'Illustration',
   },
   area: {
     title: 'Where we work',
@@ -482,6 +491,12 @@ export const homeRedesignEs: HomeRedesignContent = {
     limits:
       'No somos un taller de mantenimiento aeronáutico autorizado y no agendamos mantenimiento regulado.',
     cta: 'Sobre el trabajo de aviación',
+    photo: photo(
+      'art-aviation-finish',
+      'Ilustración de un jet ejecutivo blanco y azul marino, de cerca',
+      'art',
+    ),
+    photoLabel: 'Ilustración',
   },
   area: {
     title: 'Dónde trabajamos',

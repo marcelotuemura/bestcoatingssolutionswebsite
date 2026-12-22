@@ -169,8 +169,9 @@ export const en = {
       overviewTitle: 'A specialized division',
       overview:
         'Best Coatings Solutions is one company with two divisions. Marine is our primary commercial focus. Aviation is a specialized refinishing division for carefully scoped exterior cosmetic and finish work — not mechanical systems work.',
+      imageLabel: 'Illustration, not a BCS project',
       atmosphere:
-        'The aviation atmosphere is precision, metallic reflection, composite skin, clean geometry, and controlled light — shown through authentic photography as it becomes available.',
+        'Aviation work is about precision, clean lines and controlled light. The aircraft picture on this page is an illustration; photos of our own aviation work will replace it when we have them to show.',
       processEyebrow: 'Show the process',
       processTitle: 'How an aviation refinishing project moves',
       processLead:

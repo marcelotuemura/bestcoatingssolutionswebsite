@@ -1,3 +1,4 @@
+import { pagePhotos } from '@/config/page-photos';
 import Link from 'next/link';
 import {
   getPublishedResources,
@@ -37,7 +38,13 @@ export function ResourcesIndexPage({
         </Container>
       </Section>
 
-      <PageHero eyebrow={copy.eyebrow} title={copy.title} lead={copy.lead} />
+      <PageHero
+        eyebrow={copy.eyebrow}
+        title={copy.title}
+        lead={copy.lead}
+        photo={pagePhotos.resources}
+        locale={locale}
+      />
 
       <Section>
         <Container>

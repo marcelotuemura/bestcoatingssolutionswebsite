@@ -1,3 +1,4 @@
+import { aviationArt } from '@/config/page-photos';
 import { AviationDivisionPage } from '@/components/aviation/AviationDivisionPage';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { isLocale, type Locale } from '@/i18n/config';
@@ -21,6 +22,7 @@ export async function generateMetadata({
     path: '/aviation',
     title: dictionary.pages.aviation.metaTitle,
     description: dictionary.pages.aviation.metaDescription,
+    photo: aviationArt,
   });
 }
 

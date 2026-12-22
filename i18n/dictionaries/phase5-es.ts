@@ -26,9 +26,9 @@ export const phase5Es = {
     linkEstimate: 'Solicitar estimado',
     linkContact: 'Contactar BCS',
     linkResources: 'Recursos',
-    frameworkTitle: 'Cómo se presentarán los futuros casos',
-    frameworkBody:
-      'Cada proyecto publicado puede incluir resumen, notas de daño y reparación, fotografía antes y después, servicios relacionados y llamadas a la acción claras — solo con aprobación y consentimiento.',
+    sequencesTitle: 'Dos cascos, de principio a fin',
+    sequencesBody:
+      'Fotos de nuestro taller, en el orden en que avanzó el trabajo. Los casos escritos se publican solo cuando el propietario y el cliente los aprueban.',
     labels: {
       category: 'Categoría',
       overview: 'Resumen del proyecto',

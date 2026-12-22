@@ -50,8 +50,6 @@ export const conversionEn = {
     formLead:
       'Tell us how we can help. For aviation projects, describe the cosmetic refinishing need here and we will follow up. Marine estimates also use the dedicated estimate form.',
     mapTitle: 'Location',
-    mapPlaceholder:
-      'Placeholder Image — map embed not configured. No street address is published on this site.',
     nextTitle: 'What happens next',
     nextSteps: [
       'We review your message.',

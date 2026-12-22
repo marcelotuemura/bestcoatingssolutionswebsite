@@ -1,3 +1,4 @@
+import { pagePhotos } from '@/config/page-photos';
 import { ScheduleVisitPageView } from '@/components/conversion/ScheduleVisitPageView';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { isLocale, type Locale } from '@/i18n/config';
@@ -19,6 +20,7 @@ export async function generateMetadata({
     path: '/schedule-visit',
     title: dictionary.conversion.schedule.metaTitle,
     description: dictionary.conversion.schedule.metaDescription,
+    photo: pagePhotos.scheduleVisit,
   });
 }
 

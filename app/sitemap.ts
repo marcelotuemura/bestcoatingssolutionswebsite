@@ -1,7 +1,9 @@
 import type { MetadataRoute } from 'next';
 import { marineServices } from '@/config/marine-services';
 import {
+  aviationArt,
   pagePhotos,
+  resourcePhoto,
   servicePhotos,
   type PagePhoto,
 } from '@/config/page-photos';
@@ -51,6 +53,12 @@ const routePhotos: Record<string, PagePhoto | undefined> = {
   '/about': pagePhotos.about,
   '/workmanship': pagePhotos.workmanship,
   '/service-area': pagePhotos.serviceArea,
+  '/contact': pagePhotos.contact,
+  '/schedule-visit': pagePhotos.scheduleVisit,
+  '/estimate-request': pagePhotos.estimate,
+  '/faq': pagePhotos.faq,
+  '/resources': pagePhotos.resources,
+  '/aviation': aviationArt,
 };
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -85,6 +93,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       'monthly',
       0.7,
       resource.updatedAt,
+      resourcePhoto(resource.slug),
     ),
   );
 

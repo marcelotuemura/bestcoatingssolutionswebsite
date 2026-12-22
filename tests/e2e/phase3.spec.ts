@@ -129,7 +129,7 @@ test.describe('Phase 3 — Marine, Aviation, Services, Projects', () => {
     });
   }
 
-  test('Projects framework shows placeholders, no fake published work', async ({
+  test('Projects shows real photo sequences, no placeholder boxes', async ({
     page,
   }) => {
     await page.goto('/en/projects');
@@ -138,8 +138,12 @@ test.describe('Phase 3 — Marine, Aviation, Services, Projects', () => {
     ).toBeVisible();
     await expect(page.getByTestId('projects-empty')).toBeVisible();
     await expect(
-      page.getByText(/Future Project|Repair stories in preparation/i).first(),
+      page.getByText(/Repair stories in preparation/i).first(),
     ).toBeVisible();
+    await expect(
+      page.getByTestId('project-sequences').locator('img'),
+    ).toHaveCount(8);
+    await expect(page.getByText(/placeholder image/i)).toHaveCount(0);
   });
 
   test('Spanish marine division routing', async ({ page }) => {

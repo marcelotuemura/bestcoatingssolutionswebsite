@@ -1,3 +1,4 @@
+import { pagePhotos } from '@/config/page-photos';
 import { buttonClassName } from '@/components/ui/Button';
 import { ButtonLink } from '@/components/ui/ButtonLink';
 import { Container } from '@/components/ui/Container';
@@ -38,7 +39,13 @@ export function ScheduleVisitPageView({
         </Container>
       </Section>
 
-      <PageHero eyebrow={copy.eyebrow} title={copy.title} lead={copy.lead} />
+      <PageHero
+        eyebrow={copy.eyebrow}
+        title={copy.title}
+        lead={copy.lead}
+        photo={pagePhotos.scheduleVisit}
+        locale={locale}
+      />
 
       <ContentSection id="process" title={copy.processTitle}>
         <ol className="text-silver-300 mt-6 list-decimal space-y-2 pl-5">

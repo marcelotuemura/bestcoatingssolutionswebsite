@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { resourcePhoto } from '@/config/page-photos';
 import { routes } from '@/config/routes';
 import { getRelatedResources, type ResourceRecord } from '@/content/resources';
 import { EducationalDisclaimer } from '@/components/trust/EducationalDisclaimer';
@@ -59,6 +60,8 @@ export function ResourceDetailPage({
           eyebrow={resource.category}
           title={copy.title}
           lead={copy.summary}
+          photo={resourcePhoto(resource.slug)}
+          locale={locale}
         />
 
         <Section>

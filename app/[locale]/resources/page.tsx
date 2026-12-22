@@ -1,3 +1,4 @@
+import { pagePhotos } from '@/config/page-photos';
 import { ResourcesIndexPage } from '@/components/resources/ResourcesIndexPage';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { isLocale, type Locale } from '@/i18n/config';
@@ -21,6 +22,7 @@ export async function generateMetadata({
     path: '/resources',
     title: dictionary.phase5.resources.metaTitle,
     description: dictionary.phase5.resources.metaDescription,
+    photo: pagePhotos.resources,
   });
 }
 

@@ -2,9 +2,25 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { marineServices } from '@/config/marine-services';
-import { pagePhotos, servicePhotos } from '@/config/page-photos';
+import {
+  aviationArt,
+  pagePhotos,
+  resourcePhoto,
+  servicePhotos,
+} from '@/config/page-photos';
+import { getPublishedResources } from '@/content/resources';
+import { projectSequences } from '@/content/project-sequences';
+import { getDictionarySync } from '@/i18n/get-dictionary';
 
-const all = [...Object.values(servicePhotos), ...Object.values(pagePhotos)];
+const resourcePhotoList = getPublishedResources().map((r) =>
+  resourcePhoto(r.slug),
+);
+const all = [
+  ...Object.values(servicePhotos),
+  ...Object.values(pagePhotos),
+  ...resourcePhotoList,
+  ...projectSequences.flatMap((s) => s.steps.map((step) => step.photo)),
+];
 const file = (name: string, ext: string) =>
   path.join(process.cwd(), 'public/images/home', `${name}.${ext}`);
 
@@ -26,6 +42,28 @@ describe('inner-page photos (Phase 3)', () => {
       // RIFF....WEBPVP8X: no EXIF chunk ('EXIF') in the treated files
       expect(webp.includes(Buffer.from('EXIF'))).toBe(false);
     }
+  });
+
+  it('gives every published guide its own photo and share image', () => {
+    const names = resourcePhotoList.map((p) => p.name);
+    expect(new Set(names).size).toBe(names.length);
+    for (const name of [...names, aviationArt.name]) {
+      expect(
+        existsSync(path.join(process.cwd(), 'public/og', `${name}.jpg`)),
+        name,
+      ).toBe(true);
+    }
+  });
+
+  it('labels the aviation artwork as an illustration, not BCS work', () => {
+    expect(aviationArt.name.startsWith('art-')).toBe(true);
+    expect(existsSync(file(aviationArt.name, 'webp'))).toBe(true);
+    expect(getDictionarySync('en').pages.aviation.imageLabel).toMatch(
+      /illustration, not a BCS project/i,
+    );
+    expect(getDictionarySync('es').pages.aviation.imageLabel).toMatch(
+      /ilustración, no es un proyecto/i,
+    );
   });
 
   it('no longer shows the silhouette placeholder on service pages', () => {

@@ -81,7 +81,7 @@ function Frame({
       data-photo-owner={photo.owner}
     >
       <Photo photo={photo} sizes={sizes} priority={priority} />
-      {photo.owner === 'hcb' && credit ? (
+      {photo.owner !== 'bcs' && credit ? (
         <span className="bg-navy-950/75 text-silver-300 absolute right-0 bottom-0 px-2 py-0.5 text-[11px]">
           {credit}
         </span>
@@ -361,14 +361,17 @@ export function HomeRedesign({ locale }: { readonly locale: Locale }) {
         labelledBy="home-aviation-title"
         className="border-t border-[#e3e8ee] bg-white py-16 md:py-[72px]"
       >
-        <div className={cn(wrap, 'grid gap-6 md:grid-cols-2 md:gap-14')}>
+        <div
+          className={cn(
+            wrap,
+            'grid items-center gap-8 md:grid-cols-2 md:gap-14',
+          )}
+        >
           <div id="aviation">
             <p className={eyebrow}>{c.aviation.eyebrow}</p>
-            <h2 id="home-aviation-title" className={cn(h2, 'text-[30px]')}>
+            <h2 id="home-aviation-title" className={cn(h2, 'mb-4 text-[30px]')}>
               {c.aviation.title}
             </h2>
-          </div>
-          <div>
             <p className="mb-3.5 text-[#4a5666]">{c.aviation.body}</p>
             <p className="mb-3.5 text-[#4a5666]">{c.aviation.limits}</p>
             <Link
@@ -378,6 +381,12 @@ export function HomeRedesign({ locale }: { readonly locale: Locale }) {
               {c.aviation.cta}
             </Link>
           </div>
+          <Frame
+            photo={c.aviation.photo}
+            ratio="4/3"
+            sizes="(max-width: 768px) 100vw, 560px"
+            credit={c.aviation.photoLabel}
+          />
         </div>
       </Section>
 
