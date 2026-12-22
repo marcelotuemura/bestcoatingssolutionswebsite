@@ -3,6 +3,7 @@ import { HeaderPrimaryCta } from '@/components/layout/HeaderPrimaryCta';
 import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher';
 import { MobileNav } from '@/components/layout/MobileNav';
 import { NavLink } from '@/components/layout/NavLink';
+import { ButtonLink } from '@/components/ui/ButtonLink';
 import { Container } from '@/components/ui/Container';
 import { primaryNav, routes, type RouteKey } from '@/config/routes';
 import { siteConfig } from '@/config/site';
@@ -43,23 +44,50 @@ export function SiteHeader({ locale, dictionary }: SiteHeaderProps) {
           })}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-2">
+          {/* No room beside the full menu until xl. */}
           <a
             href={`tel:${siteConfig.contact.phoneE164}`}
-            className="text-text-secondary hover:text-text-primary focus-visible:ring-focus-ring hidden min-h-11 items-center rounded-[var(--radius-control)] px-2 text-sm font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none md:inline-flex"
+            className="text-text-secondary hover:text-text-primary focus-visible:ring-focus-ring hidden min-h-11 items-center rounded-[var(--radius-control)] px-2 text-sm font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none md:inline-flex lg:hidden xl:inline-flex"
           >
             {siteConfig.contact.phone}
           </a>
-          <LanguageSwitcher
-            locale={locale}
-            label={dictionary.a11y.language}
-            className="hidden sm:inline-flex"
-          />
-          <HeaderPrimaryCta
-            locale={locale}
-            dictionary={dictionary}
-            className="hidden sm:inline-flex"
-          />
+          {/* Very narrow phones use the switcher in the footer. */}
+          <div className="hidden min-[375px]:block">
+            <LanguageSwitcher
+              locale={locale}
+              label={dictionary.a11y.language}
+            />
+          </div>
+          {/* Hidden by a wrapper: the button's own display class beats `hidden`. */}
+          <div className="hidden sm:block">
+            <HeaderPrimaryCta locale={locale} dictionary={dictionary} />
+          </div>
+          {/* Staff tools: signed-out visitors get the login page. */}
+          <ButtonLink
+            href="/media/billing"
+            prefetch={false}
+            rel="nofollow"
+            variant="staff"
+            size="sm"
+            aria-label={dictionary.cta.crewAccess}
+            className="whitespace-nowrap"
+            data-testid="header-crew-access"
+          >
+            {/* The full Spanish label never fits beside the menu. */}
+            {locale === 'es' ? (
+              dictionary.cta.crewAccessShort
+            ) : (
+              <>
+                <span className="xl:hidden">
+                  {dictionary.cta.crewAccessShort}
+                </span>
+                <span className="hidden xl:inline">
+                  {dictionary.cta.crewAccess}
+                </span>
+              </>
+            )}
+          </ButtonLink>
           <MobileNav locale={locale} dictionary={dictionary} />
         </div>
       </Container>

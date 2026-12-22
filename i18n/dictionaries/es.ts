@@ -53,6 +53,8 @@ export const es = {
     designSystem: 'Identidad visual',
   },
   cta: {
+    crewAccess: 'Acceso del equipo',
+    crewAccessShort: 'Equipo',
     estimate: 'Solicitar un estimado',
     schedule: 'Programar visita',
     viewWork: 'Ver nuestro trabajo',
