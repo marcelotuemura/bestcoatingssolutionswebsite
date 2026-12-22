@@ -12,7 +12,7 @@ export const phase5Es = {
       'Datos adicionales de la empresa (año de fundación, certificaciones, biografías del equipo y similares) aparecen solo después de la aprobación del propietario.',
   },
   projects: {
-    metaTitle: 'Proyectos | Best Coatings Solutions',
+    metaTitle: 'Proyectos marinos | Best Coatings Solutions',
     metaDescription:
       'Portafolio de proyectos de reparación marina de Best Coatings Solutions. Los casos aprobados aparecen solo con consentimiento del propietario y del cliente.',
     eyebrow: 'Portafolio',
@@ -62,7 +62,7 @@ export const phase5Es = {
   faq: {
     metaTitle: 'Preguntas frecuentes | Best Coatings Solutions',
     metaDescription:
-      'Preguntas frecuentes sobre estimados de reparación marina, gelcoat, fibra de vidrio, igualación de color, reparaciones relacionadas con seguro y área de servicio.',
+      'Preguntas frecuentes sobre estimados de reparación marina, gelcoat, fibra de vidrio, igualación de color, seguros y área de servicio.',
     eyebrow: 'Centro de ayuda',
     title: 'Centro de preguntas frecuentes',
     lead: 'Respuestas sobre estimados, inspecciones, temas de reparación marina, mano de obra y área de servicio — redactadas con cuidado y sin promesas no respaldadas.',
@@ -80,7 +80,7 @@ export const phase5Es = {
     estimateCta: 'Solicitar estimado',
   },
   serviceArea: {
-    metaTitle: 'Área de servicio | Best Coatings Solutions',
+    metaTitle: 'Área de servicio: sur de Florida | Best Coatings Solutions',
     metaDescription:
       'Área de servicio de reparación marina de Best Coatings Solutions: Sur de la Florida desde Jupiter hacia el sur, con estimados gratuitos en Fort Lauderdale.',
     eyebrow: 'Ubicaciones',
@@ -98,7 +98,7 @@ export const phase5Es = {
     linkEstimate: 'Solicitar estimado',
   },
   resources: {
-    metaTitle: 'Recursos marinos | Best Coatings Solutions',
+    metaTitle: 'Guías de reparación marina | Best Coatings Solutions',
     metaDescription:
       'Recursos educativos de reparación marina de Best Coatings Solutions — estimados, fotografía, gelcoat, igualación de color y orientación de alcance escrito.',
     eyebrow: 'Educación',

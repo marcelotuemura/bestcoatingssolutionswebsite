@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation';
+import { permanentRedirect } from 'next/navigation';
 import { isLocale } from '@/i18n/config';
 import { notFound } from 'next/navigation';
 
@@ -12,5 +12,5 @@ export default async function Page({
 }) {
   const { locale: raw } = await params;
   if (!isLocale(raw)) notFound();
-  redirect(`/${raw}/estimate-request`);
+  permanentRedirect(`/${raw}/estimate-request`);
 }

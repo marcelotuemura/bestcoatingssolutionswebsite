@@ -3,7 +3,7 @@ import { getPublishedResources, getResourceBySlug } from '@/content/resources';
 import { siteConfig } from '@/config/site';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { isLocale, locales, type Locale } from '@/i18n/config';
-import { buildPageMetadata } from '@/lib/seo/page-metadata';
+import { buildPageMetadata, ogImageFor } from '@/lib/seo/page-metadata';
 import { articleJsonLd, breadcrumbJsonLd } from '@/lib/seo/structured-data';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -68,6 +68,7 @@ export default async function Page({
     dateModified: resource.updatedAt,
     authorName: resource.authorDisplayName,
     inLanguage: locale,
+    image: `${siteConfig.url}${ogImageFor(locale).url}`,
   });
 
   return (

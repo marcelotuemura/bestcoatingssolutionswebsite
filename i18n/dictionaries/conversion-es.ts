@@ -85,7 +85,7 @@ export const conversionEs: DictionaryShape<ConversionCopy> = {
     },
   },
   estimate: {
-    metaTitle: 'Solicitar estimado | Best Coatings Solutions',
+    metaTitle: 'Solicitar estimado marino | Best Coatings Solutions',
     metaDescription:
       'Solicite una revisión de estimado marino con Best Coatings Solutions. Estimados gratuitos solo en Fort Lauderdale. Sin precios en línea.',
     eyebrow: 'Solicitud de estimado marino',
@@ -180,7 +180,7 @@ export const conversionEs: DictionaryShape<ConversionCopy> = {
     },
   },
   schedule: {
-    metaTitle: 'Programar visita | Best Coatings Solutions',
+    metaTitle: 'Programar visita marina | Best Coatings Solutions',
     metaDescription:
       'Cómo Best Coatings Solutions programa inspecciones marinas después de revisar estimados o contacto. Sin calendario en línea.',
     eyebrow: 'Visitas',

@@ -6,9 +6,9 @@ export const en = {
   phase5: phase5En,
   meta: {
     titleDefault: 'Best Coatings Solutions — Marine & Aviation Refinishing',
-    titleTemplate: '%s | BCS',
+    titleTemplate: '%s',
     description:
-      'Premium marine and aviation refinishing in South Florida. Careful preparation and finish work you can see.',
+      'Gelcoat, fiberglass and paint refinishing for boats, plus cosmetic aircraft refinishing, in South Florida. Careful preparation and finish work you can see.',
   },
   a11y: {
     skipToContent: 'Skip to main content',
@@ -103,7 +103,7 @@ export const en = {
   },
   pages: {
     marine: {
-      metaTitle: 'Marine Refinishing | Best Coatings Solutions',
+      metaTitle: 'Marine Gelcoat, Fiberglass & Paint, South Florida | BCS',
       metaDescription:
         'Marine gelcoat restoration, fiberglass repair, paint refinishing, and cosmetic surface work in South Florida — careful preparation at the vessel.',
       eyebrow: 'Marine division',
@@ -160,7 +160,7 @@ export const en = {
         'Each service explains the problem, how we approach restoration or refinishing, and what you can expect — then you can request an estimate when ready.',
     },
     aviation: {
-      metaTitle: 'Aviation refinishing | Best Coatings Solutions',
+      metaTitle: 'Cosmetic Aircraft Refinishing in South Florida | BCS',
       metaDescription:
         'Aviation exterior cosmetic refinishing, paint restoration, composite surface restoration, and finish correction — carefully scoped in South Florida.',
       eyebrow: 'Aviation division',
@@ -225,11 +225,11 @@ export const en = {
         'Cosmetic and exterior refinishing only — not structural or mechanical aircraft maintenance.',
     },
     services: {
-      metaTitle: 'How We Can Help | Best Coatings Solutions',
+      metaTitle: 'Marine Repair Services in South Florida | BCS',
       metaDescription:
         'Gelcoat, fiberglass, paint, hull, yacht cosmetic, color matching, and insurance-related marine repair in South Florida.',
       eyebrow: 'Marine',
-      title: 'How we can help',
+      title: 'How we can help with marine repair',
       lead: 'Each marine service explains the problem, how we approach the repair, and what you can expect. Aviation capabilities are covered on the Aviation division page.',
       indexNote:
         'Choose a service to learn how we handle that kind of repair — then request an estimate when you are ready.',

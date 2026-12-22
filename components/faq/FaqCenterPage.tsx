@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { faqCategories } from '@/config/faq';
 import { routes } from '@/config/routes';
 import type { FaqCategoryContent } from '@/content/faq';
+import { getMarineServiceTitle } from '@/content/marine-services';
 import type { Dictionary } from '@/i18n/get-dictionary';
 import type { Locale } from '@/i18n/config';
 import { localePath } from '@/i18n/path';
@@ -119,7 +120,7 @@ export function FaqCenterPage({
                           href={localePath(locale, `/services/${slug}`)}
                           className="text-electric-400 hover:text-electric-300 focus-visible:ring-electric-500 text-sm underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none"
                         >
-                          {slug.replace(/-/g, ' ')}
+                          {getMarineServiceTitle(locale, slug)}
                         </Link>
                       </li>
                     ))}

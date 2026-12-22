@@ -15,7 +15,7 @@ function localeEntries(
   pathSuffix: string,
   changeFrequency: MetadataRoute.Sitemap[number]['changeFrequency'],
   priority: number,
-  lastModified: Date,
+  lastModified?: string,
   photo?: PagePhoto,
 ): MetadataRoute.Sitemap {
   return locales.map((locale) => {
@@ -27,7 +27,7 @@ function localeEntries(
 
     return {
       url,
-      lastModified,
+      ...(lastModified ? { lastModified } : {}),
       changeFrequency,
       priority,
       alternates: { languages },
@@ -41,6 +41,8 @@ function localeEntries(
 /**
  * Dynamic sitemap: launch routes × locales, marine services, published
  * projects, and published resources. Excludes drafts, fixtures, thank-you.
+ * `lastmod` is only sent where a real edit date is known (resources): search
+ * engines stop trusting a sitemap that claims every page changed today.
  */
 /** Treated BCS photo shown on each page, listed as a sitemap image. */
 const routePhotos: Record<string, PagePhoto | undefined> = {
@@ -52,15 +54,13 @@ const routePhotos: Record<string, PagePhoto | undefined> = {
 };
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const lastModified = new Date();
-
   const baseEntries = sitemapRoutes.flatMap((route) => {
     const pathSuffix = route.path === '/' ? '' : route.path;
     return localeEntries(
       pathSuffix,
       route.changeFrequency,
       route.priority,
-      lastModified,
+      undefined,
       routePhotos[route.path],
     );
   });
@@ -70,17 +70,22 @@ export default function sitemap(): MetadataRoute.Sitemap {
       `/services/${service.slug}`,
       'monthly',
       0.75,
-      lastModified,
+      undefined,
       servicePhotos[service.slug],
     ),
   );
 
   const projectEntries = getSitemapProjects().flatMap((project) =>
-    localeEntries(`/projects/${project.slug}`, 'monthly', 0.65, lastModified),
+    localeEntries(`/projects/${project.slug}`, 'monthly', 0.65),
   );
 
   const resourceEntries = getSitemapResources().flatMap((resource) =>
-    localeEntries(`/resources/${resource.slug}`, 'monthly', 0.7, lastModified),
+    localeEntries(
+      `/resources/${resource.slug}`,
+      'monthly',
+      0.7,
+      resource.updatedAt,
+    ),
   );
 
   return [

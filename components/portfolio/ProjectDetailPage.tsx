@@ -16,6 +16,7 @@ import {
   EstimateCtaBand,
   PageHero,
 } from '@/components/marketing';
+import { getMarineServiceTitle } from '@/content/marine-services';
 import type { Dictionary } from '@/i18n/get-dictionary';
 import type { Locale } from '@/i18n/config';
 import { localePath } from '@/i18n/path';
@@ -191,7 +192,7 @@ export function ProjectDetailPage({
                     href={localePath(locale, `/services/${slug}`)}
                     className="text-electric-400 hover:text-electric-300 text-sm underline-offset-2 hover:underline"
                   >
-                    {slug.replace(/-/g, ' ')}
+                    {getMarineServiceTitle(locale, slug)}
                   </Link>
                 </li>
               ))}

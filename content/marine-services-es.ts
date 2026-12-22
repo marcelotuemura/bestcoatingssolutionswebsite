@@ -13,7 +13,7 @@ export const marineServiceContentEs: Record<
 > = {
   gelcoatRepair: service({
     title: 'Reparación de gelcoat',
-    metaTitle: 'Reparación de gelcoat | Best Coatings Solutions',
+    metaTitle: 'Reparación de gelcoat en el sur de Florida | BCS',
     metaDescription:
       'Restaure gelcoat dañado cuidando el aspecto del acabado original. Reparación marina móvil en el sur de Florida.',
     heroEyebrow: 'Reparación marina',
@@ -81,9 +81,9 @@ export const marineServiceContentEs: Record<
   }),
   fiberglassRepair: service({
     title: 'Reparación de fibra de vidrio',
-    metaTitle: 'Reparación de fibra de vidrio | Best Coatings Solutions',
+    metaTitle: 'Reparación de fibra de vidrio en el sur de Florida | BCS',
     metaDescription:
-      'Repare daño de fibra con preparación cuidadosa para poder refinir la zona bien. Trabajo marino móvil en el sur de Florida.',
+      'Repare daño de fibra con preparación cuidadosa para que la zona reciba un buen acabado. Trabajo marino móvil en el sur de Florida.',
     heroEyebrow: 'Reparación marina',
     heroLead:
       'Repare daño estructural y cosmético de fibra con preparación cuidadosa para que la zona pueda refinirse bien.',
@@ -137,12 +137,12 @@ export const marineServiceContentEs: Record<
   }),
   paintRefinishing: service({
     title: 'Pintura y refinación',
-    metaTitle: 'Pintura y refinación marina | Best Coatings Solutions',
+    metaTitle: 'Pintura y refinación marina, sur de Florida | BCS',
     metaDescription:
-      'Corrija y refinir superficies pintadas marinas con preparación controlada y alcance honesto. Servicio móvil en el sur de Florida.',
+      'Corrija y renueve superficies pintadas marinas con preparación controlada y alcance honesto. Servicio móvil en el sur de Florida.',
     heroEyebrow: 'Reparación marina',
     heroLead:
-      'Corrija y refinir superficies pintadas con proceso controlado y alcance honesto.',
+      'Corrija y renueve superficies pintadas con proceso controlado y alcance honesto.',
     overview:
       'El trabajo de pintura va desde correcciones pequeñas hasta campañas cosméticas mayores. Planificamos la protección, preparamos con cuidado y aplicamos sistemas de acabado adecuados al área acordada. Un proceso limpio importa tanto como el brillo final. Sin precios en el sitio.',
     problemsTitle: 'Problemas que resuelve',
@@ -189,7 +189,7 @@ export const marineServiceContentEs: Record<
   }),
   hullRestoration: service({
     title: 'Restauración de casco',
-    metaTitle: 'Restauración de casco | Best Coatings Solutions',
+    metaTitle: 'Restauración de casco en el sur de Florida | BCS',
     metaDescription:
       'Restaure superficies de casco cansadas con corrección cuidadosa y trabajo de acabado. Reparación marina en el sur de Florida.',
     heroEyebrow: 'Reparación marina',
@@ -241,9 +241,9 @@ export const marineServiceContentEs: Record<
   }),
   yachtCosmeticRepair: service({
     title: 'Reparación cosmética de yates',
-    metaTitle: 'Reparación cosmética de yates | Best Coatings Solutions',
+    metaTitle: 'Reparación cosmética de yates, sur de Florida | BCS',
     metaDescription:
-      'Corrija daño cosmético visible para que su yate se presente limpio — sin exagerar el alcance estructural.',
+      'Corrija daño cosmético visible para que su yate se presente limpio, sin exagerar el alcance estructural. En el sur de Florida.',
     heroEyebrow: 'Reparación marina',
     heroLead:
       'Corrija problemas cosméticos visibles que afectan la presentación sin exagerar el alcance estructural.',
@@ -294,7 +294,7 @@ export const marineServiceContentEs: Record<
   }),
   structuralCompositeRepair: service({
     title: 'Reparación estructural de compuestos',
-    metaTitle: 'Reparación estructural de compuestos | Best Coatings Solutions',
+    metaTitle: 'Reparación estructural de compuestos marinos | BCS',
     metaDescription:
       'Evalúe y repare daño de compuestos con alcance claro — cosmético frente a estructural explicado en lenguaje llano.',
     heroEyebrow: 'Reparación marina',
@@ -346,7 +346,7 @@ export const marineServiceContentEs: Record<
   }),
   colorMatching: service({
     title: 'Igualación de color',
-    metaTitle: 'Igualación de color marina | Best Coatings Solutions',
+    metaTitle: 'Igualación de color marina, sur de Florida | BCS',
     metaDescription:
       'Coincida gelcoat o pintura de alrededor para que una reparación se mezcle con el acabado existente de la embarcación.',
     heroEyebrow: 'Reparación marina',
@@ -398,10 +398,9 @@ export const marineServiceContentEs: Record<
   }),
   insuranceRepair: service({
     title: 'Reparación por seguro',
-    metaTitle:
-      'Soporte de reparación marina por seguro | Best Coatings Solutions',
+    metaTitle: 'Soporte de reparación marina por seguro | BCS',
     metaDescription:
-      'Reparaciones marinas cosméticas y de recubrimientos con alcance claro y hábitos de documentación. Las decisiones de cobertura quedan con usted y su aseguradora.',
+      'Reparaciones marinas cosméticas y de recubrimientos con alcance claro y documentación. La cobertura la deciden usted y su aseguradora.',
     heroEyebrow: 'Reparación marina',
     heroLead:
       'Apoye reparaciones marinas relacionadas con seguro con alcance claro, hábitos de documentación cuidadosos y calidad de acabado.',
