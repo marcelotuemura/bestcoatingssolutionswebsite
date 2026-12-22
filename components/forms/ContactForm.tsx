@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
 import { ErrorSummary } from '@/components/forms/ErrorSummary';
+import { HoneypotField } from '@/components/forms/HoneypotField';
 import { FormField } from '@/components/forms/FormField';
 import { contactInquiryTypes } from '@/config/form-options';
 import {
@@ -20,7 +21,7 @@ import {
   flattenFieldErrors,
   focusFormErrorSummary,
 } from '@/lib/forms/form-errors';
-import { contactSubmissionAdapter } from '@/lib/submissions/contact-submission-adapter';
+import { submitForm } from '@/lib/submissions/submit-form';
 import type { Dictionary } from '@/i18n/get-dictionary';
 import type { Locale } from '@/i18n/config';
 import { localePath } from '@/i18n/path';
@@ -36,6 +37,7 @@ export function ContactForm({
   const router = useRouter();
   const copy = dictionary.conversion;
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const honeypot = useRef<HTMLInputElement>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const schema = useMemo(
@@ -66,20 +68,17 @@ export function ContactForm({
   const onSubmit = handleSubmit(async (values) => {
     setSubmitting(true);
     setSubmitError(null);
-    const simulateFailure =
-      typeof window !== 'undefined' &&
-      new URLSearchParams(window.location.search).get('simulateFailure') ===
-        '1';
-
-    const result = await contactSubmissionAdapter.submit({
+    const result = await submitForm({
+      kind: 'contact',
+      locale,
       payload: { ...values },
-      simulateFailure,
+      honeypot: honeypot.current?.value ?? '',
     });
 
     setSubmitting(false);
 
     if (!result.ok) {
-      setSubmitError(copy.common.demoFailure);
+      setSubmitError(copy.submitErrors[result.code]);
       focusFormErrorSummary();
       // Retain values — RHF keeps them
       void getValues();
@@ -96,9 +95,7 @@ export function ContactForm({
       className="space-y-6"
       data-testid="contact-form"
     >
-      <p className="text-silver-500 border-navy-700 rounded-xl border border-dashed px-4 py-3 text-sm">
-        {copy.common.demoBanner}
-      </p>
+      <HoneypotField ref={honeypot} />
 
       {(errorItems.length > 0 || submitError) && (
         <ErrorSummary

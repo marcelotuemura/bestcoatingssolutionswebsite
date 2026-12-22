@@ -6,15 +6,26 @@ export const conversionEn = {
     next: 'Continue',
     back: 'Back',
     submit: 'Submit request',
-    submitting: 'Preparing request…',
+    submitting: 'Sending…',
     errorSummary: 'Please fix the following:',
-    demoBanner:
-      'Demonstration mode: requests are prepared locally until production delivery is configured.',
-    demoSuccess:
-      'Your request has been prepared successfully. Direct delivery will be enabled before production launch.',
-    demoFailure:
-      'We could not prepare your request. Your information is still here — please try again.',
     retry: 'Try again',
+  },
+  /** Shown when a form was NOT delivered. Keys match FormErrorCode. */
+  submitErrors: {
+    invalid:
+      'Some details could not be read. Please check the form and try again.',
+    photos:
+      'Your request was not sent because of the photos. Remove one or more and try again, or call 305-747-8352.',
+    photoUnreadable:
+      'We could not prepare the photo “{name}”. Remove it or choose a JPG version, then try again.',
+    blocked:
+      'Your message was not sent. Reload the page and try again, or call 305-747-8352.',
+    rate_limited:
+      'Too many attempts. Please wait 10 minutes or call 305-747-8352.',
+    not_configured:
+      'Your message was not sent because of a problem on our side. Please call 305-747-8352.',
+    send_failed:
+      'Your message was not sent. Your information is still here: try again, or call 305-747-8352.',
   },
   validation: {
     required: 'This field is required.',
@@ -165,7 +176,7 @@ export const conversionEn = {
     urgencyHint:
       'Timing preferences help planning. We do not promise emergency response times on this website.',
     photosHint:
-      'Select up to {max} photos (JPEG, PNG, WebP, HEIC). Max {size} MB each. Photos are not uploaded or stored in this demonstration.',
+      'Add up to {max} photos (JPG, PNG, WebP or HEIC), {size} MB each at most. We shrink them before sending.',
     photosSelected: '{count} photo(s) selected',
     photosRemove: 'Remove {name}',
     reviewTitle: 'Review your request',
@@ -210,18 +221,17 @@ export const conversionEn = {
     metaTitle: 'Thank You | Best Coatings Solutions',
     metaDescription:
       'Thank you for contacting Best Coatings Solutions. Review next steps for marine estimate and contact requests.',
-    contactTitle: 'Message prepared',
-    estimateTitle: 'Estimate request prepared',
+    contactTitle: 'Message sent',
+    estimateTitle: 'Estimate request sent',
     fallbackTitle: 'Thank you',
-    contactBody:
-      'Your contact request has been prepared in demonstration mode. Direct delivery will be enabled before production launch.',
+    contactBody: 'Thank you. Your message is on its way to our team.',
     estimateBody:
-      'Your marine estimate request has been prepared in demonstration mode. Direct delivery will be enabled before production launch.',
+      'Thank you. Your marine estimate request is on its way to our team.',
     fallbackBody:
-      'If you just submitted a form, your request was prepared for future delivery. For help now, call Best Coatings Solutions or return to Contact.',
+      'Thank you for your interest in Best Coatings Solutions. Call us if you need help now.',
     nextTitle: 'What happens next',
     nextSteps: [
-      'When production delivery is enabled, BCS will review incoming requests.',
+      'We read your request.',
       'Follow-up uses your preferred contact method when available.',
       'An inspection is discussed only when appropriate — nothing is confirmed by the form alone.',
     ],
@@ -245,7 +255,7 @@ export const conversionEn = {
       },
       {
         title: 'Photos and vessel information',
-        body: 'Photo selection in the estimate form is client-side only in the current demonstration. No cloud storage is active yet.',
+        body: 'Photos you add to an estimate request are made smaller in your browser and emailed to us with your request. This website does not keep a copy.',
       },
       {
         title: 'Intended use',
@@ -257,11 +267,11 @@ export const conversionEn = {
       },
       {
         title: 'Third-party services',
-        body: 'Future email, hosting, analytics, or CRM providers may process data. Providers are not activated for form delivery in this phase.',
+        body: 'Our website host (Vercel) and email delivery provider (Resend) process form messages so they can reach us.',
       },
       {
         title: 'Security limitations',
-        body: 'No website can guarantee absolute security. Production will add server validation, rate limiting, and secure handling.',
+        body: 'No website can guarantee absolute security. Forms are sent over an encrypted connection and checked for spam.',
       },
       {
         title: 'Your choices',

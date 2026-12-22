@@ -1,10 +1,11 @@
 /**
- * Client-side photo upload limits for the estimate request form.
- * No cloud upload in Phase 4 — selection + validation only.
+ * Photo limits for the estimate request form, checked when photos are chosen.
+ * Photos are then shrunk in the browser (lib/submissions/shrink-photos.ts) and
+ * emailed with the request; nothing is stored on the website.
  */
 export const estimateUploadPolicy = {
   maxFiles: 8,
-  maxFileSizeBytes: 5 * 1024 * 1024, // 5 MB
+  maxFileSizeBytes: 20 * 1024 * 1024, // 20 MB
   acceptedMimeTypes: [
     'image/jpeg',
     'image/png',
