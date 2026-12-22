@@ -82,7 +82,7 @@ export const conversionEn = {
     },
   },
   estimate: {
-    metaTitle: 'Request Estimate | Best Coatings Solutions',
+    metaTitle: 'Request a Marine Estimate | Best Coatings Solutions',
     metaDescription:
       'Request a marine estimate review from Best Coatings Solutions. Free estimates apply only in Fort Lauderdale. No prices online.',
     eyebrow: 'Marine estimate request',
@@ -177,7 +177,7 @@ export const conversionEn = {
     },
   },
   schedule: {
-    metaTitle: 'Schedule Visit | Best Coatings Solutions',
+    metaTitle: 'Schedule a Marine Visit | Best Coatings Solutions',
     metaDescription:
       'Learn how Best Coatings Solutions schedules marine inspections after estimate or contact review. No online calendar booking.',
     eyebrow: 'Visits',

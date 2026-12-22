@@ -41,7 +41,7 @@ export const marineServiceContentEn: Record<
 > = {
   gelcoatRepair: service({
     title: 'Gelcoat Repair',
-    metaTitle: 'Gelcoat Repair | Best Coatings Solutions',
+    metaTitle: 'Gelcoat Repair in South Florida | Best Coatings Solutions',
     metaDescription:
       'Restore damaged gelcoat while protecting the look of your boat’s original finish. Mobile marine repair in South Florida.',
     heroEyebrow: 'Marine repair',
@@ -108,7 +108,7 @@ export const marineServiceContentEn: Record<
   }),
   fiberglassRepair: service({
     title: 'Fiberglass Repair',
-    metaTitle: 'Fiberglass Repair | Best Coatings Solutions',
+    metaTitle: 'Boat Fiberglass Repair in South Florida | BCS',
     metaDescription:
       'Repair fiberglass damage with careful preparation so the area can be refinished properly. Mobile marine work in South Florida.',
     heroEyebrow: 'Marine repair',
@@ -164,7 +164,7 @@ export const marineServiceContentEn: Record<
   }),
   paintRefinishing: service({
     title: 'Paint & Refinishing',
-    metaTitle: 'Marine Paint & Refinishing | Best Coatings Solutions',
+    metaTitle: 'Boat Paint & Refinishing in South Florida | BCS',
     metaDescription:
       'Correct and refinish painted marine surfaces with controlled preparation and honest scope. South Florida mobile service.',
     heroEyebrow: 'Marine repair',
@@ -216,9 +216,9 @@ export const marineServiceContentEn: Record<
   }),
   hullRestoration: service({
     title: 'Hull Restoration',
-    metaTitle: 'Hull Restoration | Best Coatings Solutions',
+    metaTitle: 'Boat Hull Restoration in South Florida | BCS',
     metaDescription:
-      'Restore tired hull surfaces with careful correction and finish work. Marine repair in South Florida.',
+      'Restore tired hull surfaces with careful correction and finish work. Marine repair in South Florida, with preparation done before the finish.',
     heroEyebrow: 'Marine repair',
     heroLead:
       'Bring tired hull surfaces back toward a clean, reflective appearance through careful correction and finish work.',
@@ -268,9 +268,9 @@ export const marineServiceContentEn: Record<
   }),
   yachtCosmeticRepair: service({
     title: 'Yacht Cosmetic Repair',
-    metaTitle: 'Yacht Cosmetic Repair | Best Coatings Solutions',
+    metaTitle: 'Yacht Cosmetic Repair in South Florida | BCS',
     metaDescription:
-      'Correct visible cosmetic damage so your yacht presents cleanly — without overstating structural scope.',
+      'Correct visible cosmetic damage so your yacht presents cleanly, without overstating structural scope. Marine repair in South Florida.',
     heroEyebrow: 'Marine repair',
     heroLead:
       'Correct visible cosmetic issues that affect presentation without overstating structural scope.',
@@ -320,9 +320,9 @@ export const marineServiceContentEn: Record<
   }),
   structuralCompositeRepair: service({
     title: 'Structural Composite Repair',
-    metaTitle: 'Structural Composite Repair | Best Coatings Solutions',
+    metaTitle: 'Structural Composite Boat Repair, South Florida | BCS',
     metaDescription:
-      'Assess and repair composite damage with clear scope — cosmetic versus structural explained plainly.',
+      'Assess and repair composite damage with clear scope — cosmetic versus structural explained plainly. Marine repair in South Florida.',
     heroEyebrow: 'Marine repair',
     heroLead:
       'Address composite damage with a clear assessment — never vague website packages or exaggerated claims.',
@@ -372,9 +372,9 @@ export const marineServiceContentEn: Record<
   }),
   colorMatching: service({
     title: 'Color Matching',
-    metaTitle: 'Marine Color Matching | Best Coatings Solutions',
+    metaTitle: 'Gelcoat & Paint Color Matching, South Florida | BCS',
     metaDescription:
-      'Match surrounding gelcoat or paint so a repair blends into the boat’s existing finish.',
+      'Match surrounding gelcoat or paint so a repair blends into the boat’s existing finish. Marine color matching in South Florida.',
     heroEyebrow: 'Marine repair',
     heroLead:
       'Match surrounding finishes so repairs settle into the boat’s existing color — not sit beside it as a patch.',
@@ -424,7 +424,7 @@ export const marineServiceContentEn: Record<
   }),
   insuranceRepair: service({
     title: 'Insurance Repair',
-    metaTitle: 'Marine Insurance Repair Support | Best Coatings Solutions',
+    metaTitle: 'Boat Insurance Repair Support | Best Coatings Solutions',
     metaDescription:
       'Marine cosmetic and coatings repairs with clear scope and documentation habits. Coverage decisions stay with you and your insurer.',
     heroEyebrow: 'Marine repair',

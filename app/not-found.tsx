@@ -7,7 +7,12 @@ import { routes } from '@/config/routes';
 import { getDictionarySync } from '@/i18n/get-dictionary';
 import { defaultLocale } from '@/i18n/config';
 import { localePath } from '@/i18n/path';
+import type { Metadata } from 'next';
 import './globals.css';
+
+export const metadata: Metadata = {
+  title: getDictionarySync(defaultLocale).conversion.notFound.metaTitle,
+};
 
 export default function RootNotFound() {
   const locale = defaultLocale;

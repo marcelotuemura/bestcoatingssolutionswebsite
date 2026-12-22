@@ -11,6 +11,7 @@ import {
   EstimateCtaBand,
   PageHero,
 } from '@/components/marketing';
+import { getMarineServiceTitle } from '@/content/marine-services';
 import type { Dictionary } from '@/i18n/get-dictionary';
 import type { Locale } from '@/i18n/config';
 import { localePath } from '@/i18n/path';
@@ -53,76 +54,84 @@ export function ResourceDetailPage({
         </Container>
       </Section>
 
-      <PageHero
-        eyebrow={resource.category}
-        title={copy.title}
-        lead={copy.summary}
-      />
+      <article>
+        <PageHero
+          eyebrow={resource.category}
+          title={copy.title}
+          lead={copy.summary}
+        />
 
-      <Section>
-        <Container>
-          <dl className="text-silver-400 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-            <div>
-              <dt className="sr-only">{labels.authorLabel}</dt>
-              <dd>
-                {labels.authorLabel}: {resource.authorDisplayName}
-              </dd>
-            </div>
-            {resource.publishedAt ? (
+        <Section>
+          <Container>
+            <dl className="text-silver-400 flex flex-wrap gap-x-6 gap-y-2 text-sm">
               <div>
-                <dt className="sr-only">{labels.publishedLabel}</dt>
+                <dt className="sr-only">{labels.authorLabel}</dt>
                 <dd>
-                  {labels.publishedLabel}: {resource.publishedAt}
+                  {labels.authorLabel}: {resource.authorDisplayName}
                 </dd>
               </div>
-            ) : null}
-            {resource.updatedAt ? (
-              <div>
-                <dt className="sr-only">{labels.updatedLabel}</dt>
-                <dd>
-                  {labels.updatedLabel}: {resource.updatedAt}
-                </dd>
+              {resource.publishedAt ? (
+                <div>
+                  <dt className="sr-only">{labels.publishedLabel}</dt>
+                  <dd>
+                    {labels.publishedLabel}:{' '}
+                    <time dateTime={resource.publishedAt}>
+                      {resource.publishedAt}
+                    </time>
+                  </dd>
+                </div>
+              ) : null}
+              {resource.updatedAt ? (
+                <div>
+                  <dt className="sr-only">{labels.updatedLabel}</dt>
+                  <dd>
+                    {labels.updatedLabel}:{' '}
+                    <time dateTime={resource.updatedAt}>
+                      {resource.updatedAt}
+                    </time>
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+          </Container>
+        </Section>
+
+        <Section>
+          <Container>
+            <EducationalDisclaimer
+              title={dictionary.phase5.educationalDisclaimer.title}
+              body={dictionary.phase5.educationalDisclaimer.body}
+            />
+          </Container>
+        </Section>
+
+        {copy.sections.map((section) => (
+          <ContentSection
+            key={section.id}
+            id={section.id}
+            title={section.heading}
+          >
+            {looksLikeBulletList(section.body) ? (
+              <ul className="text-silver-300 list-disc space-y-2 pl-5">
+                {section.body.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            ) : (
+              <div className="space-y-3">
+                {section.body.map((paragraph) => (
+                  <p
+                    key={paragraph.slice(0, 48)}
+                    className="text-silver-300 text-pretty"
+                  >
+                    {paragraph}
+                  </p>
+                ))}
               </div>
-            ) : null}
-          </dl>
-        </Container>
-      </Section>
-
-      <Section>
-        <Container>
-          <EducationalDisclaimer
-            title={dictionary.phase5.educationalDisclaimer.title}
-            body={dictionary.phase5.educationalDisclaimer.body}
-          />
-        </Container>
-      </Section>
-
-      {copy.sections.map((section) => (
-        <ContentSection
-          key={section.id}
-          id={section.id}
-          title={section.heading}
-        >
-          {looksLikeBulletList(section.body) ? (
-            <ul className="text-silver-300 list-disc space-y-2 pl-5">
-              {section.body.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          ) : (
-            <div className="space-y-3">
-              {section.body.map((paragraph) => (
-                <p
-                  key={paragraph.slice(0, 48)}
-                  className="text-silver-300 text-pretty"
-                >
-                  {paragraph}
-                </p>
-              ))}
-            </div>
-          )}
-        </ContentSection>
-      ))}
+            )}
+          </ContentSection>
+        ))}
+      </article>
 
       {resource.relatedServiceSlugs.length > 0 ? (
         <Section aria-labelledby="resource-related-services">
@@ -137,7 +146,7 @@ export function ResourceDetailPage({
                     href={localePath(locale, `/services/${slug}`)}
                     className="text-electric-400 hover:text-electric-300 text-sm underline-offset-2 hover:underline"
                   >
-                    {slug.replace(/-/g, ' ')}
+                    {getMarineServiceTitle(locale, slug)}
                   </Link>
                 </li>
               ))}

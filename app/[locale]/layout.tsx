@@ -98,7 +98,7 @@ export default async function LocaleRootLayout({
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify(localBusinessJsonLd()),
+            __html: JSON.stringify(localBusinessJsonLd(locale)),
           }}
         />
         <Analytics />

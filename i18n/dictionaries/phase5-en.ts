@@ -13,7 +13,7 @@ export const phase5En = {
       'Additional company facts (founding year, certifications, team biographies, and similar) appear only after owner approval.',
   },
   projects: {
-    metaTitle: 'Projects | Best Coatings Solutions',
+    metaTitle: 'Marine Repair Projects | Best Coatings Solutions',
     metaDescription:
       'Marine repair project portfolio from Best Coatings Solutions. Approved case studies appear only with owner and customer consent.',
     eyebrow: 'Our work',
@@ -59,11 +59,11 @@ export const phase5En = {
       'Approved customer testimonials will appear here when written publication consent is on file. We do not invent reviews or ratings.',
   },
   faq: {
-    metaTitle: 'FAQ | Best Coatings Solutions',
+    metaTitle: 'Marine Repair FAQ | Best Coatings Solutions',
     metaDescription:
       'Frequently asked questions about marine repair estimates, gelcoat, fiberglass, color matching, insurance-related repairs, and service area.',
     eyebrow: 'Help center',
-    title: 'FAQ Center',
+    title: 'Marine repair FAQ',
     lead: 'Answers about estimates, inspections, marine repair topics, workmanship, and service area — written carefully without unsupported promises.',
     categoriesHeading: 'Categories',
     relatedServices: 'Related services',
@@ -79,7 +79,7 @@ export const phase5En = {
     estimateCta: 'Request estimate',
   },
   serviceArea: {
-    metaTitle: 'Service Area | Best Coatings Solutions',
+    metaTitle: 'South Florida Service Area | Best Coatings Solutions',
     metaDescription:
       'Best Coatings Solutions marine repair service area: South Florida from Jupiter southward, with free estimates in Fort Lauderdale.',
     eyebrow: 'Locations',
@@ -97,7 +97,7 @@ export const phase5En = {
     linkEstimate: 'Request estimate',
   },
   resources: {
-    metaTitle: 'Marine Resources | Best Coatings Solutions',
+    metaTitle: 'Marine Repair Guides | Best Coatings Solutions',
     metaDescription:
       'Educational marine repair resources from Best Coatings Solutions — estimates, photography, gelcoat, color matching, and written scope guidance.',
     eyebrow: 'Education',

@@ -40,4 +40,12 @@ export function listMarineServiceSummaries(locale: Locale): readonly {
   });
 }
 
+/** Localized service name for a slug; falls back to the slug's own words. */
+export function getMarineServiceTitle(locale: Locale, slug: string): string {
+  return (
+    listMarineServiceSummaries(locale).find((s) => s.slug === slug)?.title ??
+    slug.replace(/-/g, ' ')
+  );
+}
+
 export type { ServicePageContent, MarineServiceSlug };

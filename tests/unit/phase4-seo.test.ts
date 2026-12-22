@@ -1,10 +1,11 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import robots from '@/app/robots';
+import robots, { AI_CRAWLERS, PRIVATE_PATHS } from '@/app/robots';
 import sitemap from '@/app/sitemap';
 import { marineServices } from '@/config/marine-services';
 import { pagePhotos, servicePhotos } from '@/config/page-photos';
+import { buildLlmsTxt } from '@/lib/seo/llms-txt';
 import { buildPageMetadata, ogImageFor } from '@/lib/seo/page-metadata';
 import {
   BUSINESS_ID,
@@ -73,6 +74,20 @@ describe('Phase 4 SEO', () => {
     expect(json).not.toMatch(/aggregateRating|"review"|ratingValue/i);
   });
 
+  it('publishes the owner-confirmed hours: Monday to Friday, 8 to 4', () => {
+    expect(localBusinessJsonLd().openingHoursSpecification).toEqual([
+      {
+        '@type': 'OpeningHoursSpecification',
+        dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
+        opens: '08:00',
+        closes: '16:00',
+      },
+    ]);
+    expect(buildLlmsTxt()).toContain(
+      'Monday – Friday 08:00–16:00; Saturday closed; Sunday closed',
+    );
+  });
+
   it('links each Service to the business and its photo', () => {
     const ld = serviceJsonLd({
       name: 'Gelcoat repair',
@@ -100,10 +115,59 @@ describe('Phase 4 SEO', () => {
     }
   });
 
-  it('keeps staff tools and private billing links out of robots', () => {
-    const rules = robots().rules as { disallow: string[] };
-    expect(rules.disallow).toEqual(
-      expect.arrayContaining(['/media', '/api', '/c/']),
+  it('keeps staff tools and private billing links out of robots for every group', () => {
+    const rules = robots().rules as {
+      userAgent: string | string[];
+      allow: string;
+      disallow: string[];
+    }[];
+    expect(rules).toHaveLength(2);
+    for (const rule of rules) {
+      expect(rule.allow).toBe('/');
+      expect(rule.disallow).toEqual(PRIVATE_PATHS);
+      expect(rule.disallow).toEqual(
+        expect.arrayContaining(['/media', '/api', '/c/', '/portal']),
+      );
+    }
+    expect(rules[1]?.userAgent).toEqual(AI_CRAWLERS);
+    expect(AI_CRAWLERS).toEqual(
+      expect.arrayContaining([
+        'OAI-SearchBot',
+        'Claude-SearchBot',
+        'PerplexityBot',
+        'Google-Extended',
+      ]),
     );
+  });
+
+  it('only sends a sitemap date where a real edit date is known', () => {
+    for (const entry of sitemap()) {
+      if (entry.url.includes('/resources/')) {
+        expect(entry.lastModified, entry.url).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      } else {
+        expect(entry.lastModified, entry.url).toBeUndefined();
+      }
+    }
+  });
+
+  it('describes the business in llms.txt with public links only', () => {
+    const text = buildLlmsTxt();
+    expect(text.startsWith('# Best Coatings Solutions\n')).toBe(true);
+    for (const s of marineServices) {
+      expect(text).toContain(`/en/services/${s.slug})`);
+    }
+    expect(text).not.toMatch(/undefined|\/media|\/portal|\/c\//);
+  });
+
+  it('offers every marine service in the business markup, per language', () => {
+    for (const locale of ['en', 'es'] as const) {
+      const catalog = localBusinessJsonLd(locale).hasOfferCatalog as {
+        itemListElement: { itemOffered: { url: string } }[];
+      };
+      expect(catalog.itemListElement).toHaveLength(marineServices.length);
+      expect(catalog.itemListElement[0]?.itemOffered.url).toContain(
+        `/${locale}/services/`,
+      );
+    }
   });
 });

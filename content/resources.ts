@@ -81,8 +81,7 @@ export const resourceCatalog: readonly ResourceRecordType[] = [
           'Información necesaria al solicitar un estimado de reparación marina',
         summary:
           'Una lista práctica de detalles que ayudan a BCS a revisar solicitudes de reparación cosmética marina con claridad — sin precios en el sitio.',
-        metaTitle:
-          'Información para estimado de reparación marina | Recursos BCS',
+        metaTitle: 'Información para un estimado marino | Recursos BCS',
         metaDescription:
           'Qué compartir al solicitar un estimado de reparación marina a Best Coatings Solutions en el Sur de la Florida.',
         sections: [
@@ -141,7 +140,7 @@ export const resourceCatalog: readonly ResourceRecordType[] = [
           'Simple photo practices that support estimate review without replacing professional inspection.',
         metaTitle: 'How to Photograph Vessel Damage | BCS Resources',
         metaDescription:
-          'Practical guidance for photographing marine cosmetic damage before requesting an estimate.',
+          'Practical guidance for photographing boat gelcoat, fiberglass and paint damage before requesting a marine repair estimate.',
         sections: [
           {
             id: 'goals',
@@ -176,7 +175,7 @@ export const resourceCatalog: readonly ResourceRecordType[] = [
           'Prácticas simples de fotografía que apoyan la revisión de estimados sin reemplazar una inspección profesional.',
         metaTitle: 'Cómo fotografiar el daño de una embarcación | Recursos BCS',
         metaDescription:
-          'Orientación práctica para fotografiar daño cosmético marino antes de solicitar un estimado.',
+          'Orientación práctica para fotografiar daños en gelcoat, fibra o pintura de su embarcación antes de solicitar un estimado.',
         sections: [
           {
             id: 'goals',
@@ -311,7 +310,7 @@ export const resourceCatalog: readonly ResourceRecordType[] = [
           'An educational overview of gelcoat wear and damage patterns owners often notice.',
         metaTitle: 'Common Signs of Gelcoat Damage | BCS Resources',
         metaDescription:
-          'Learn common gelcoat damage signs and when to request a professional marine repair review.',
+          'Learn the common signs of gelcoat damage on a boat and when to request a professional marine repair review in South Florida.',
         sections: [
           {
             id: 'signs',
@@ -389,7 +388,7 @@ export const resourceCatalog: readonly ResourceRecordType[] = [
           'How aging, lighting, and surrounding panels influence marine color work planning.',
         metaTitle: 'Why Color Matching May Require Inspection | BCS',
         metaDescription:
-          'Educational guidance on why marine color matching often benefits from on-site evaluation.',
+          'Why matching boat gelcoat or paint color often benefits from an on-site evaluation, from Best Coatings Solutions in South Florida.',
         sections: [
           {
             id: 'why',
@@ -411,8 +410,7 @@ export const resourceCatalog: readonly ResourceRecordType[] = [
         title: 'Por qué la igualación de color puede requerir inspección',
         summary:
           'Cómo el envejecimiento, la iluminación y los paneles circundantes influyen en la planificación del trabajo de color marino.',
-        metaTitle:
-          'Por qué la igualación de color puede requerir inspección | BCS',
+        metaTitle: 'Por qué igualar el color puede requerir inspección | BCS',
         metaDescription:
           'Orientación educativa sobre por qué la igualación de color marina a menudo se beneficia de una evaluación en el sitio.',
         sections: [
@@ -460,7 +458,7 @@ export const resourceCatalog: readonly ResourceRecordType[] = [
           'Practical preparation tips that support a clear on-site review when inspection is appropriate.',
         metaTitle: 'Preparing for a Vessel Inspection | BCS Resources',
         metaDescription:
-          'How to prepare your vessel for a marine repair inspection with Best Coatings Solutions.',
+          'How to prepare your vessel for a marine repair inspection with Best Coatings Solutions in South Florida.',
         sections: [
           {
             id: 'before',
@@ -532,7 +530,7 @@ export const resourceCatalog: readonly ResourceRecordType[] = [
           'A communication checklist for owners reviewing a proposed marine repair scope.',
         metaTitle: 'Questions Before Approving Marine Repair | BCS',
         metaDescription:
-          'Helpful questions to ask before approving a written marine repair scope.',
+          'Helpful questions to ask before you approve a written marine repair scope for gelcoat, fiberglass or paint work.',
         sections: [
           {
             id: 'questions',
@@ -561,7 +559,7 @@ export const resourceCatalog: readonly ResourceRecordType[] = [
           'Una lista de comunicación para propietarios que revisan un alcance propuesto de reparación marina.',
         metaTitle: 'Preguntas antes de aprobar reparación marina | BCS',
         metaDescription:
-          'Preguntas útiles antes de aprobar un alcance escrito de reparación marina.',
+          'Preguntas útiles antes de aprobar un alcance escrito de reparación marina de gelcoat, fibra de vidrio o pintura.',
         sections: [
           {
             id: 'questions',

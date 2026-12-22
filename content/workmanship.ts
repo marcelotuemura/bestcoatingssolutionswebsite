@@ -19,7 +19,7 @@ export interface WorkmanshipPageContent {
 }
 
 export const workmanshipContentEn: WorkmanshipPageContent = {
-  metaTitle: 'Workmanship | Best Coatings Solutions',
+  metaTitle: 'Marine Refinishing Workmanship | Best Coatings Solutions',
   metaDescription:
     'How Best Coatings Solutions approaches inspection, written scope, surface preparation, finish evaluation, and workmanship concerns.',
   eyebrow: 'Quality process',
@@ -106,9 +106,9 @@ export const workmanshipContentEn: WorkmanshipPageContent = {
 };
 
 export const workmanshipContentEs: WorkmanshipPageContent = {
-  metaTitle: 'Mano de obra | Best Coatings Solutions',
+  metaTitle: 'Mano de obra marina | Best Coatings Solutions',
   metaDescription:
-    'Cómo Best Coatings Solutions aborda la inspección, el alcance escrito, la preparación de superficie, la evaluación del acabado y las preocupaciones de mano de obra.',
+    'Cómo Best Coatings Solutions aborda la inspección, el alcance escrito, la preparación de superficie y la evaluación del acabado.',
   eyebrow: 'Proceso de calidad',
   title: 'Mano de obra',
   lead: 'Nuestra filosofía de mano de obra enfatiza la inspección cuidadosa, el alcance escrito claro, la preparación disciplinada de superficie y la evaluación honesta del acabado — sin afirmaciones universales de garantía en marketing.',

@@ -1,22 +1,30 @@
+import { businessHours } from '@/config/business-hours';
 import { spokenLanguages } from '@/config/languages';
 import { siteConfig } from '@/config/site';
+import { listMarineServiceSummaries } from '@/content/marine-services';
+import type { Locale } from '@/i18n/config';
+import { getDictionarySync } from '@/i18n/get-dictionary';
 
 /** Stable node id so Service markup can point at the business. */
 export const BUSINESS_ID = `${siteConfig.url}/#business`;
+export const WEBSITE_ID = `${siteConfig.url}/#website`;
 
 /**
  * Business markup. `LocalBusiness` + `ProfessionalService` (a LocalBusiness
  * subtype) describe a service-area business; `HomeAndConstructionBusiness`
  * is meant for home builders and trades, so it is not used for boat work.
  * No street address (not published), no reviews or ratings (none approved),
- * no opening hours or prices (not confirmed by the owner).
+ * no prices. Closed days are left out of the opening hours.
  */
-export function localBusinessJsonLd(): Record<string, unknown> {
+export function localBusinessJsonLd(
+  locale: Locale = 'en',
+): Record<string, unknown> {
   return {
     '@context': 'https://schema.org',
     '@type': ['LocalBusiness', 'ProfessionalService'],
     '@id': BUSINESS_ID,
     name: siteConfig.name,
+    alternateName: siteConfig.shortName,
     legalName: siteConfig.legalName,
     description: siteConfig.description,
     url: siteConfig.url,
@@ -35,6 +43,26 @@ export function localBusinessJsonLd(): Record<string, unknown> {
       addressRegion: 'FL',
       addressCountry: 'US',
     },
+    openingHoursSpecification: businessHours.days
+      .filter((day) => day.open && day.close)
+      .map((day) => ({
+        '@type': 'OpeningHoursSpecification',
+        dayOfWeek: day.schemaDays,
+        opens: day.open,
+        closes: day.close,
+      })),
+    hasOfferCatalog: {
+      '@type': 'OfferCatalog',
+      name: getDictionarySync(locale).nav.services,
+      itemListElement: listMarineServiceSummaries(locale).map((service) => ({
+        '@type': 'Offer',
+        itemOffered: {
+          '@type': 'Service',
+          name: service.title,
+          url: `${siteConfig.url}/${locale}/services/${service.slug}`,
+        },
+      })),
+    },
   };
 }
 
@@ -42,7 +70,10 @@ export function websiteJsonLd(): Record<string, unknown> {
   return {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
+    '@id': WEBSITE_ID,
     name: siteConfig.name,
+    alternateName: siteConfig.shortName,
+    publisher: { '@id': BUSINESS_ID },
     url: siteConfig.url,
     inLanguage: ['en', 'es'],
   };
@@ -132,6 +163,8 @@ export function articleJsonLd(input: {
   readonly dateModified?: string;
   readonly authorName: string;
   readonly inLanguage: string;
+  /** Absolute URL of the share image. */
+  readonly image?: string;
 }): Record<string, unknown> {
   return {
     '@context': 'https://schema.org',
@@ -139,15 +172,21 @@ export function articleJsonLd(input: {
     headline: input.headline,
     description: input.description,
     url: input.url,
+    mainEntityOfPage: input.url,
+    isPartOf: { '@id': WEBSITE_ID },
     inLanguage: input.inLanguage,
+    ...(input.image ? { image: [input.image] } : {}),
     author: {
       '@type': 'Organization',
       name: input.authorName,
+      url: siteConfig.url,
     },
     publisher: {
       '@type': 'Organization',
+      '@id': BUSINESS_ID,
       name: siteConfig.name,
       url: siteConfig.url,
+      logo: `${siteConfig.url}/brand/bcs-logo-on-black.png`,
     },
     ...(input.datePublished ? { datePublished: input.datePublished } : {}),
     ...(input.dateModified ? { dateModified: input.dateModified } : {}),

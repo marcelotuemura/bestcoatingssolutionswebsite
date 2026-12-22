@@ -14,7 +14,8 @@ export const siteConfig = {
    * Canonical origin. Overridable per-environment via NEXT_PUBLIC_SITE_URL so
    * preview deployments generate correct absolute URLs for OG tags and sitemaps.
    */
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? 'https://bestcoatingssolutions.com',
+  url:
+    process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.bestcoatingssolutions.com',
   defaultLocale: 'en' as const,
   locale: 'en_US',
   themeColor: '#0a1a2f',

@@ -127,9 +127,15 @@ export function ContactPageView({
             <li key={step}>{step}</li>
           ))}
         </ol>
-        <div className="mt-8">
+        <div className="mt-8 flex flex-wrap gap-3">
           <ButtonLink href={localePath(locale, routes.estimateRequest.path)}>
             {dictionary.cta.estimate}
+          </ButtonLink>
+          <ButtonLink
+            href={localePath(locale, routes.scheduleVisit.path)}
+            variant="secondary"
+          >
+            {dictionary.cta.schedule}
           </ButtonLink>
         </div>
       </ContentSection>

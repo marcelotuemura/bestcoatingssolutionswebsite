@@ -8,9 +8,9 @@ export const es = {
   phase5: phase5Es,
   meta: {
     titleDefault: 'Best Coatings Solutions — Refinación marina y de aviación',
-    titleTemplate: '%s | BCS',
+    titleTemplate: '%s',
     description:
-      'Refinación marina y de aviación premium en el Sur de Florida. Preparación cuidadosa y acabado que se nota.',
+      'Gelcoat, fibra de vidrio y pintura para embarcaciones, y refinación cosmética de aeronaves, en el Sur de Florida. Preparación cuidadosa y acabado que se nota.',
   },
   a11y: {
     skipToContent: 'Saltar al contenido principal',
@@ -106,9 +106,9 @@ export const es = {
   },
   pages: {
     marine: {
-      metaTitle: 'Refinación marina | Best Coatings Solutions',
+      metaTitle: 'Gelcoat, fibra y pintura marina, sur de Florida | BCS',
       metaDescription:
-        'Restauración de gelcoat, reparación de fibra, refinación de pintura y trabajo cosmético de superficie en el Sur de Florida — preparación cuidadosa en la embarcación.',
+        'Restauración de gelcoat, reparación de fibra, refinación de pintura y trabajo cosmético en el Sur de Florida, con preparación cuidadosa en la embarcación.',
       eyebrow: 'División marina',
       title: 'Refinación marina',
       lead: 'Restauración, refinación y reparación cosmética para embarcaciones que merecen un acabado cuidadoso — en la marina, el astillero o en casa cuando las condiciones lo permiten.',
@@ -163,7 +163,7 @@ export const es = {
         'Cada servicio explica el problema, cómo abordamos la restauración o refinación, y qué puede esperar — luego puede solicitar un estimado cuando esté listo.',
     },
     aviation: {
-      metaTitle: 'Refinación de aviación | Best Coatings Solutions',
+      metaTitle: 'Refinación cosmética de aeronaves, sur de Florida | BCS',
       metaDescription:
         'Refinación cosmética exterior de aviación, restauración de pintura, superficies compuestas y corrección de acabado — con alcance cuidadoso en el Sur de Florida.',
       eyebrow: 'División de aviación',
@@ -228,11 +228,11 @@ export const es = {
         'Solo refinación cosmética y exterior — no mantenimiento estructural ni mecánico de aeronaves.',
     },
     services: {
-      metaTitle: 'Cómo podemos ayudar | Best Coatings Solutions',
+      metaTitle: 'Reparación marina en el sur de Florida: servicios | BCS',
       metaDescription:
         'Gelcoat, fibra, pintura, casco, cosmética de yates, igualación de color y reparación relacionada con seguro en el Sur de Florida.',
       eyebrow: 'Marina',
-      title: 'Cómo podemos ayudar',
+      title: 'Cómo podemos ayudar con reparación marina',
       lead: 'Cada servicio marino explica el problema, cómo abordamos la reparación y qué puede esperar. Las capacidades de aviación están en la página de la división de Aviación.',
       indexNote:
         'Elija un servicio para saber cómo tratamos ese tipo de reparación — luego solicite un estimado cuando esté listo.',

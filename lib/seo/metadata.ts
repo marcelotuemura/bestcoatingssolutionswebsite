@@ -13,7 +13,7 @@ export function buildRootMetadata(): Metadata {
     metadataBase: new URL(siteConfig.url),
     title: {
       default: `${siteConfig.name} — Marine & Aviation Coatings`,
-      template: `%s | ${siteConfig.shortName}`,
+      template: '%s',
     },
     description: siteConfig.description,
     applicationName: siteConfig.name,

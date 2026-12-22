@@ -47,30 +47,38 @@ export function SiteFooter({ locale, dictionary }: SiteFooterProps) {
             <p className="text-text-primary mb-3 text-sm font-medium">
               {dictionary.footer.contact}
             </p>
-            <ul className="text-text-secondary space-y-2 text-sm">
-              <li>
-                <a
-                  href={`tel:${siteConfig.contact.phoneE164}`}
-                  className="hover:text-accent-hover focus-visible:ring-focus-ring rounded focus-visible:ring-2 focus-visible:outline-none"
-                >
-                  {siteConfig.contact.phone}
-                </a>
-              </li>
-              <li>
-                <a
-                  href={`mailto:${siteConfig.contact.email}`}
-                  className="hover:text-accent-hover focus-visible:ring-focus-ring rounded break-all focus-visible:ring-2 focus-visible:outline-none"
-                >
-                  {siteConfig.contact.email}
-                </a>
-              </li>
-            </ul>
+            <address className="not-italic">
+              <ul className="text-text-secondary space-y-2 text-sm">
+                <li>
+                  <a
+                    href={`tel:${siteConfig.contact.phoneE164}`}
+                    className="hover:text-accent-hover focus-visible:ring-focus-ring rounded focus-visible:ring-2 focus-visible:outline-none"
+                  >
+                    {siteConfig.contact.phone}
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href={`mailto:${siteConfig.contact.email}`}
+                    className="hover:text-accent-hover focus-visible:ring-focus-ring rounded break-all focus-visible:ring-2 focus-visible:outline-none"
+                  >
+                    {siteConfig.contact.email}
+                  </a>
+                </li>
+              </ul>
+            </address>
             <p className="text-text-muted mt-4 text-sm">
-              {siteConfig.serviceArea.primary}
+              <Link
+                href={localePath(locale, routes.serviceArea.path)}
+                className="hover:text-accent-hover focus-visible:ring-focus-ring rounded underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+              >
+                {dictionary.footer.serviceArea}:{' '}
+                {siteConfig.serviceArea.primary}
+              </Link>
             </p>
           </div>
 
-          <div>
+          <nav aria-label={dictionary.footer.explore}>
             <p className="text-text-primary mb-3 text-sm font-medium">
               {dictionary.footer.explore}
             </p>
@@ -86,7 +94,7 @@ export function SiteFooter({ locale, dictionary }: SiteFooterProps) {
                 </li>
               ))}
             </ul>
-          </div>
+          </nav>
 
           <div className="space-y-4">
             <div>
