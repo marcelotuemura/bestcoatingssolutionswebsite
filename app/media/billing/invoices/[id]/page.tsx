@@ -66,7 +66,7 @@ export default async function InvoicePage({
     const bundle = await getInvoiceBundle(c, id);
     if (!bundle) return null;
     const editing = bundle.doc.status === 'draft' && access.canEdit;
-    const costs = access.canManage ? await getLineCosts(c, 'invoice', id) : {};
+    const costs = editing ? await getLineCosts(c, 'invoice', id) : {};
     const margin = access.canManage ? await getMargin(c, 'invoice', id) : null;
     return {
       bundle,
@@ -163,8 +163,10 @@ export default async function InvoicePage({
       ) : null}
       {editing ? (
         <DocumentEditor
+          // Saving gives every line a new id. Start the editor afresh then, or
+          // a second save would send old ids and lose the copied supply costs.
+          key={bundle.items[0]?.id ?? 'empty'}
           kind="invoice"
-          canManage={access.canManage}
           costs={costs}
           taxOnSurcharge={bundle.settings.tax_on_surcharge}
           customers={customers}

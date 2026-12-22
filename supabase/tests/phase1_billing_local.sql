@@ -91,12 +91,12 @@ begin
     'customer_id', cust.id, 'kind', 'marine', 'name', 'Sea Ray', 'make', 'Sea Ray',
     'model', 'Sundancer 320', 'year', 2019, 'length_ft', 32));
   est := public.billing_save_estimate(jsonb_build_object(
-    'customer_id', cust.id, 'craft_id', boat.id, 'title', 'Ceramic coating',
+    'customer_id', cust.id, 'craft_id', boat.id, 'title', 'Ceramic coating', 'tax_rate', 7,
     'items', jsonb_build_array(
       jsonb_build_object('kind', 'materials', 'description', 'Ceramic coating kit',
         'quantity', 2, 'unit_price', 50, 'taxable', true),
       jsonb_build_object('kind', 'labor', 'description', 'Application labor',
-        'quantity', 4, 'unit_price', 50, 'taxable', false),
+        'quantity', 4, 'unit_price', 130, 'taxable', false),
       -- client-sent totals are ignored
       jsonb_build_object('kind', 'other', 'description', 'Ignored total', 'quantity', 1, 'unit_price', 0,
         'line_total', 99999)
@@ -104,7 +104,7 @@ begin
   reset role;
   if cust.email <> 'jane@example.test' then raise exception 'FAIL: email not normalized'; end if;
   if est.number !~ '^EST-[0-9]{4,}$' then raise exception 'FAIL: estimate number %', est.number; end if;
-  -- Staff cannot set the labor rate: 4 h at the $130 default = 520 (not 4 x 50).
+  -- Labor 4 h x 130 = 520; tax set to 7% on this document (default is 0%).
   -- 100 supplies + 520 labor = 620; surcharge 3% = 18.60; tax 7% on 638.60 = 44.70
   if est.subtotal <> 620 or est.labor_subtotal <> 520 or est.supplies_subtotal <> 100
      or est.labor_rate <> 130 or est.taxable_subtotal <> 638.60 or est.tax_amount <> 44.70

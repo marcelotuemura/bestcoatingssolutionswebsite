@@ -20,43 +20,59 @@ import type {
 /*
  * Layout follows the BCS paper template (brand header, document box, bill-to
  * and vessel boxes, line items, notes + totals, payment box, contact footer),
- * printed flat: navy ink, one blue accent, thin rules, no decoration.
+ * printed flat: navy ink, one blue accent, thin rules. The header is a black
+ * band because the official logo is drawn for a black background.
  */
 
 const NAVY = '#0a1a2f';
 const ACCENT = '#0066cc';
 const MUTED = '#5b6675';
 const RULE = '#d7dde4';
+/* On the black header band. */
+const BAND_ACCENT = '#6db6ff';
+const BAND_MUTED = '#c3ccd6';
 
 const s = StyleSheet.create({
   page: { padding: 36, fontSize: 9.5, color: NAVY, fontFamily: 'Helvetica' },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
+    // Full-bleed: cancels the page padding on the first page.
+    marginTop: -36,
+    marginHorizontal: -36,
+    paddingVertical: 14,
+    paddingHorizontal: 36,
+    backgroundColor: '#000000',
+    color: '#ffffff',
   },
-  logo: { width: 170, height: 65, objectFit: 'contain' },
-  company: { marginTop: 6, color: MUTED, fontSize: 8.5, lineHeight: 1.4 },
+  logo: { width: 212, height: 82, objectFit: 'contain' },
+  company: { marginTop: 10, color: MUTED, fontSize: 8.5, lineHeight: 1.4 },
   docBox: { alignItems: 'flex-end' },
   docType: { fontSize: 22, fontFamily: 'Helvetica-Bold', letterSpacing: 2 },
   docNumber: {
     fontSize: 11,
-    color: ACCENT,
+    color: BAND_ACCENT,
     marginTop: 2,
     fontFamily: 'Helvetica-Bold',
   },
   metaRow: { flexDirection: 'row', marginTop: 3 },
-  metaLabel: { color: MUTED, width: 70, textAlign: 'right', marginRight: 8 },
-  metaValue: { fontFamily: 'Helvetica-Bold', minWidth: 70, textAlign: 'right' },
+  metaLabel: {
+    color: BAND_MUTED,
+    width: 70,
+    textAlign: 'right',
+    marginRight: 8,
+  },
+  metaValue: { fontFamily: 'Helvetica-Bold', width: 66, textAlign: 'right' },
   status: {
     marginTop: 6,
     fontSize: 8,
     fontFamily: 'Helvetica-Bold',
-    color: ACCENT,
+    color: BAND_ACCENT,
     letterSpacing: 1,
   },
   titleBar: {
-    marginTop: 18,
+    marginTop: 12,
     paddingVertical: 6,
     borderTopWidth: 1.5,
     borderBottomWidth: 0.5,
@@ -147,7 +163,7 @@ const s = StyleSheet.create({
 });
 
 function logoPath(): string {
-  return path.join(process.cwd(), 'public', 'brand', 'bcs-logo-official.png');
+  return path.join(process.cwd(), 'public', 'brand', 'bcs-logo-document.jpg');
 }
 
 function fmtDate(iso: string | null | undefined): string {
@@ -201,19 +217,8 @@ function BillingPdf(props: Props) {
     >
       <Page size="LETTER" style={s.page}>
         <View style={s.header}>
-          <View>
-            {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt */}
-            <Image src={logoPath()} style={s.logo} />
-            <Text style={s.company}>
-              {[
-                settings.company_address,
-                settings.company_phone,
-                settings.company_email,
-              ]
-                .filter(Boolean)
-                .join('  ·  ')}
-            </Text>
-          </View>
+          {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt */}
+          <Image src={logoPath()} style={s.logo} />
           <View style={s.docBox}>
             <Text style={s.docType}>{isEstimate ? 'ESTIMATE' : 'INVOICE'}</Text>
             <Text style={s.docNumber}>{doc.number}</Text>
@@ -236,6 +241,15 @@ function BillingPdf(props: Props) {
             )}
           </View>
         </View>
+        <Text style={s.company}>
+          {[
+            settings.company_address,
+            settings.company_phone,
+            settings.company_email,
+          ]
+            .filter(Boolean)
+            .join('  ·  ')}
+        </Text>
 
         {doc.title ? (
           <View style={s.titleBar}>

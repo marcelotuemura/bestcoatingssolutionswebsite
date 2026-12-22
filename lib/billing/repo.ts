@@ -317,7 +317,7 @@ export function getPayment(client: PoolClient, id: string) {
   );
 }
 
-/** Copied supply costs by line id. RLS returns rows to owner/administrator only. */
+/** Copied supply costs by line id. RLS returns rows only for documents the user may see. */
 export async function getLineCosts(
   client: PoolClient,
   type: 'estimate' | 'invoice',

@@ -43,7 +43,6 @@ export default async function NewInvoicePage({
     <BillingShell active="invoices" title="New invoice">
       <DocumentEditor
         kind="invoice"
-        canManage={access.canManage}
         taxOnSurcharge={settings.tax_on_surcharge}
         customers={customers}
         crafts={crafts}

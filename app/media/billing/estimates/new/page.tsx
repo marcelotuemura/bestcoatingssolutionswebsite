@@ -43,7 +43,6 @@ export default async function NewEstimatePage({
     <BillingShell active="estimates" title="New estimate">
       <DocumentEditor
         kind="estimate"
-        canManage={access.canManage}
         taxOnSurcharge={settings.tax_on_surcharge}
         customers={customers}
         crafts={crafts}

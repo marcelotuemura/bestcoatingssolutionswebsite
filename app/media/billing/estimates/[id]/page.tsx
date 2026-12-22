@@ -72,7 +72,7 @@ export default async function EstimatePage({
       'select id, number from public.billing_invoices where estimate_id = $1 limit 1',
       [id],
     );
-    const costs = access.canManage ? await getLineCosts(c, 'estimate', id) : {};
+    const costs = editing ? await getLineCosts(c, 'estimate', id) : {};
     const margin = access.canManage ? await getMargin(c, 'estimate', id) : null;
     return {
       bundle,
@@ -166,8 +166,10 @@ export default async function EstimatePage({
 
       {editing ? (
         <DocumentEditor
+          // Saving gives every line a new id. Start the editor afresh then, or
+          // a second save would send old ids and lose the copied supply costs.
+          key={bundle.items[0]?.id ?? 'empty'}
           kind="estimate"
-          canManage={access.canManage}
           costs={costs}
           taxOnSurcharge={bundle.settings.tax_on_surcharge}
           customers={customers}

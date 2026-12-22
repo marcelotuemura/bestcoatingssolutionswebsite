@@ -27,9 +27,9 @@ declare
   b boolean;
   token_hash text := encode(sha256('approve-link-token-for-test'::bytea), 'hex');
   token_hash2 text := encode(sha256('expired-link-token-for-test'::bytea), 'hex');
-  -- Staff labor is always billed at the $130 default: 2 h = 260, + 7% tax = 278.20
+  -- 2 h at the staff member's own price of 139.10 = 278.20; tax starts at 0%
   items jsonb := jsonb_build_array(jsonb_build_object(
-    'kind', 'labor', 'description', 'Gelcoat repair', 'quantity', 2, 'unit_price', 100, 'taxable', false));
+    'kind', 'labor', 'description', 'Gelcoat repair', 'quantity', 2, 'unit_price', 139.10, 'taxable', false));
 begin
   insert into auth.users (id, email) values
     (admin1, 'acc-admin@example.test'), (staff_a, 'acc-staff-a@example.test'),
@@ -62,7 +62,7 @@ begin
     'customer_id', cust_a.id, 'title', 'A direct invoice', 'items', items, 'surcharge_percent', 0));
   inv_a := public.billing_mark_invoice_sent(inv_a.id);
   reset role;
-  if inv_a.estimate_id is not null or inv_a.total <> 278.20 then
+  if inv_a.estimate_id is not null or inv_a.tax_rate <> 0 or inv_a.total <> 278.20 then
     raise exception 'FAIL: direct invoice without estimate (% %)', inv_a.estimate_id, inv_a.total;
   end if;
   raise notice 'PASS: billing_access_direct_invoice';

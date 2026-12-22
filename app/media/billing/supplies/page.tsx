@@ -163,8 +163,9 @@ export default async function SuppliesPage({
             </table>
           </div>
           <p className="mt-2 text-xs text-[#5b6675]">
-            * uses the default markup from Settings. Costs, suppliers and markup
-            are never shown to customers or invoice staff.
+            * uses the default markup from Settings. Customers never see costs,
+            suppliers or markup. Invoice staff see the cost and markup of
+            supplies they add to a document, never the supplier or this list.
           </p>
         </Panel>
 
