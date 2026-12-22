@@ -5,6 +5,9 @@ const variants = {
   /* Resting + hover stay on pressed blue family so white text remains AA (≥4.5:1). */
   primary:
     'bg-accent-pressed text-white hover:bg-[#0057b0] active:bg-[#004890] focus-visible:ring-focus-ring',
+  /* Staff entry only, so it never competes with customer actions. */
+  staff:
+    'bg-red-700 text-white hover:bg-red-800 active:bg-red-900 focus-visible:ring-focus-ring',
   secondary:
     'border border-border bg-surface text-text-primary hover:border-accent/40 hover:bg-bg-secondary focus-visible:ring-focus-ring',
   ghost:

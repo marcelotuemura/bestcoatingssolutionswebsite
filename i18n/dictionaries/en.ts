@@ -51,6 +51,8 @@ export const en = {
     designSystem: 'Visual Identity',
   },
   cta: {
+    crewAccess: 'Crew Access',
+    crewAccessShort: 'Crew',
     estimate: 'Request an Estimate',
     schedule: 'Schedule Visit',
     viewWork: 'View Our Work',

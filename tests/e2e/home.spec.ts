@@ -282,3 +282,49 @@ test.describe('Before & after route', () => {
     );
   });
 });
+
+test('header: red crew button fits every screen and opens the staff login', async ({
+  page,
+}) => {
+  const shots = process.env.HEADER_SHOTS_DIR;
+  // The About page has the longer blue button.
+  for (const locale of ['en', 'es', 'en/about', 'es/about']) {
+    await page.goto(`/${locale}`);
+    for (const width of [320, 375, 640, 768, 1024, 1280, 1440, 1536]) {
+      await page.setViewportSize({ width, height: 700 });
+      const crew = page.getByTestId('header-crew-access');
+      await expect(crew).toBeVisible();
+      const fit = await page.getByTestId('site-header').evaluate((header) => {
+        const boxes = [...header.querySelectorAll('a, button')]
+          .map((el) => el.getBoundingClientRect())
+          .filter((box) => box.width > 0);
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          // Leave room for a 15px scrollbar.
+          outside: boxes.filter((box) => box.right > window.innerWidth - 15)
+            .length,
+          wrapped: boxes.filter((box) => box.height > 48).length,
+          overlapping: boxes.filter(
+            (box, i) => i > 0 && box.left < boxes[i - 1]!.right - 1,
+          ).length,
+        };
+      });
+      expect.soft(fit, `${locale} at ${width}px`).toEqual({
+        overflow: 0,
+        outside: 0,
+        wrapped: 0,
+        overlapping: 0,
+      });
+      if (shots) {
+        await page.screenshot({
+          path: `${shots}/h-${locale.replace('/', '-')}-${width}.png`,
+          clip: { x: 0, y: 0, width, height: 120 },
+        });
+      }
+    }
+  }
+  await page.goto('/en');
+  await page.getByRole('link', { name: 'Crew Access' }).click();
+  await expect(page).toHaveURL(/\/media\/login/);
+  await expect(page.getByTestId('media-login-form')).toBeVisible();
+});
