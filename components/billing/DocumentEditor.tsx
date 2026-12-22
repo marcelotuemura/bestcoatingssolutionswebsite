@@ -17,6 +17,7 @@ import {
   formatUsd,
   lineTotal,
   sellPrice,
+  roundCents,
 } from '@/lib/billing/money';
 import type { Craft, Customer, LineItem } from '@/lib/billing/types';
 import { CustomerPicker } from '@/components/billing/CustomerPicker';
@@ -27,7 +28,7 @@ const labelCls = 'mb-1 block text-xs font-medium text-[#5b6675]';
 
 type Row = {
   key: string;
-  /** Saved line id: lets the server keep a copied supply cost / staff rate. */
+  /** Saved line id: lets the server keep a copied supply cost. */
   id?: string;
   kind: string;
   description: string;
@@ -36,12 +37,18 @@ type Row = {
   unit: string;
   unit_price: string;
   supply_id?: string;
-  /** Owner/administrator only. */
+  /** Copied supply cost and markup. */
   unit_cost?: number;
   markup?: string;
 };
 
 export type LineCost = { unit_cost: number; markup_percent: number };
+
+/** Plain number as typed ("1200.50"); null for blank, "1,200", "$95", "abc". */
+function plainNumber(raw: string): number | null {
+  const v = raw.trim();
+  return /^(\d+\.?\d*|\.\d+)$/.test(v) ? Number(v) : null;
+}
 
 let rowSeq = 0;
 function newRow(partial: Partial<Row> = {}): Row {
@@ -81,7 +88,6 @@ export function DocumentEditor({
   initial,
   customers,
   crafts,
-  canManage = false,
   costs = {},
   taxOnSurcharge = true,
 }: {
@@ -89,9 +95,7 @@ export function DocumentEditor({
   readonly initial: EditorInitial;
   readonly customers: Pick<Customer, 'id' | 'display_name' | 'email'>[];
   readonly crafts: Craft[];
-  /** Owner/administrator: may change tax, labor rate and supply markup. */
-  readonly canManage?: boolean;
-  /** Copied supply costs by line id (owner/administrator only). */
+  /** Copied supply costs by line id. */
   readonly costs?: Record<string, LineCost>;
   readonly taxOnSurcharge?: boolean;
 }) {
@@ -171,8 +175,7 @@ export function DocumentEditor({
         Number(surchargePct) || 0,
         taxOnSurcharge,
       ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rows, taxRate, surchargePct, laborRate, taxOnSurcharge],
+    [rows, taxRate, surchargePct, taxOnSurcharge],
   );
   const deposit =
     kind === 'estimate'
@@ -184,13 +187,11 @@ export function DocumentEditor({
         )
       : 0;
 
-  /** Price the server will use: supplies from cost × markup, staff labor at the rate. */
+  /** Price the server will use: supplies from cost × markup. */
   function rowPrice(r: Row): number {
-    if (r.supply_id && canManage && r.unit_cost != null) {
-      return sellPrice(r.unit_cost, Number(r.markup) || 0);
-    }
-    if (r.kind === 'labor' && !r.supply_id && !canManage && !r.id) {
-      return Number(laborRate) || 0;
+    if (r.supply_id && r.unit_cost != null) {
+      // Markup is stored with two decimals; price from the same value.
+      return sellPrice(r.unit_cost, roundCents(Number(r.markup) || 0));
     }
     return Number(r.unit_price) || 0;
   }
@@ -213,7 +214,7 @@ export function DocumentEditor({
   }
 
   async function addSupply(o: SupplyOption) {
-    const cost = canManage ? await supplyCostAction(o.id) : null;
+    const cost = await supplyCostAction(o.id);
     setRows((rs) => [
       ...rs.filter((r) => r.description.trim() || r.id),
       newRow({
@@ -244,10 +245,49 @@ export function DocumentEditor({
     });
   }
 
+  function firstBadNumber(): string | null {
+    const hint = 'must be a plain number, like 1200.50 (no commas or $).';
+    for (const [name, raw] of [
+      ['Labor rate', laborRate],
+      ['Surcharge %', surchargePct],
+      ['Sales tax %', taxRate],
+    ] as const) {
+      if (raw.trim() && plainNumber(raw) === null) return `${name} ${hint}`;
+    }
+    for (const [idx, r] of rows.entries()) {
+      if (!r.description.trim()) continue;
+      if (!plainNumber(r.quantity)) {
+        return `Line ${idx + 1}: enter a quantity above 0, like 1.5.`;
+      }
+      if (r.supply_id) {
+        if (r.markup?.trim() && plainNumber(r.markup) === null) {
+          return `Line ${idx + 1}: markup ${hint}`;
+        }
+      } else if (plainNumber(r.unit_price) === null) {
+        return `Line ${idx + 1}: price ${hint}`;
+      }
+    }
+    if (
+      kind === 'estimate' &&
+      depositChoice === 'fixed' &&
+      depositFixed.trim() &&
+      plainNumber(depositFixed) === null
+    ) {
+      return `Deposit ${hint}`;
+    }
+    return null;
+  }
+
   function save() {
     setError(null);
     if (!customerId) {
       setError('Choose a customer.');
+      return;
+    }
+    // Never save a number other than the one on screen: say which one is wrong.
+    const bad = firstBadNumber();
+    if (bad) {
+      setError(bad);
       return;
     }
     const items = rows
@@ -261,7 +301,9 @@ export function DocumentEditor({
         unit: r.unit,
         unit_price: String(rowPrice(r)),
         supply_id: r.supply_id,
-        markup_percent: canManage && r.supply_id ? r.markup : undefined,
+        // A cleared field means 0, as the totals on screen show.
+        markup_percent:
+          r.supply_id && r.unit_cost != null ? r.markup || '0' : undefined,
       }));
     const payload: DocumentDraftInput = {
       id: initial.id,
@@ -270,8 +312,8 @@ export function DocumentEditor({
       title,
       notes,
       terms,
-      tax_rate: taxRate,
-      labor_rate: laborRate,
+      tax_rate: taxRate || '0',
+      labor_rate: laborRate || '0',
       surcharge_percent: surchargePct || '0',
       items,
     };
@@ -312,6 +354,10 @@ export function DocumentEditor({
             selected={customer}
             onSelect={(picked) => {
               setCraftId('');
+              if (reuseNote) {
+                // Drop the surcharge copied from the customer picked before.
+                setSurchargePct(String(initial.surcharge_percent));
+              }
               setReuseNote(null);
               if (!picked) {
                 setCustomer(null);
@@ -323,12 +369,12 @@ export function DocumentEditor({
               setCustomerId(picked.customer.id);
               setCraftList(picked.crafts);
               if (picked.crafts.length === 1) setCraftId(picked.crafts[0]!.id);
-              // Reuse this customer's last tax and surcharge on a new document.
+              // Reuse this customer's last surcharge on a new document. Tax is
+              // never copied: it always starts at the default.
               if (picked.last && !initial.id) {
-                if (canManage) setTaxRate(String(picked.last.tax_rate));
                 setSurchargePct(String(picked.last.surcharge_percent));
                 setReuseNote(
-                  `Tax ${picked.last.tax_rate}% and surcharge ${picked.last.surcharge_percent}% taken from this customer's last document.`,
+                  `Surcharge ${picked.last.surcharge_percent}% taken from this customer's last document.`,
                 );
               }
             }}
@@ -414,10 +460,6 @@ export function DocumentEditor({
             inputMode="decimal"
             className={`${inputCls} read-only:bg-[#f4f6f8]`}
             value={laborRate}
-            readOnly={!canManage}
-            title={
-              canManage ? undefined : 'Set by the owner or an administrator'
-            }
             onChange={(e) => changeLaborRate(e.target.value)}
           />
         </div>
@@ -445,8 +487,7 @@ export function DocumentEditor({
                 quantity: Number(r.quantity) || 0,
                 unitPrice: price,
               });
-              const priceLocked =
-                Boolean(r.supply_id) || (isLabor && !canManage);
+              const priceLocked = Boolean(r.supply_id);
               return (
                 <tr
                   key={r.key}
@@ -542,22 +583,25 @@ export function DocumentEditor({
                         update(r.key, { unit_price: e.target.value })
                       }
                     />
-                    {r.supply_id && canManage && r.unit_cost != null ? (
+                    {r.supply_id && r.unit_cost != null ? (
                       <div
                         className="mt-1 flex items-center justify-end gap-1 text-xs text-[#5b6675]"
                         data-testid="supply-cost"
                       >
-                        cost {formatUsd(r.unit_cost)} +
-                        <input
-                          aria-label={`Line ${idx + 1} markup`}
-                          inputMode="decimal"
-                          className="w-12 border border-[#cbd3dc] px-1 text-right"
-                          value={r.markup ?? ''}
-                          onChange={(e) =>
-                            update(r.key, { markup: e.target.value })
-                          }
-                        />
-                        %
+                        cost {formatUsd(r.unit_cost)}{' '}
+                        <span className="whitespace-nowrap">
+                          +{' '}
+                          <input
+                            aria-label={`Line ${idx + 1} markup`}
+                            inputMode="decimal"
+                            className="w-12 border border-[#cbd3dc] px-1 text-right"
+                            value={r.markup ?? ''}
+                            onChange={(e) =>
+                              update(r.key, { markup: e.target.value })
+                            }
+                          />
+                          %
+                        </span>
                       </div>
                     ) : null}
                   </td>
@@ -588,7 +632,7 @@ export function DocumentEditor({
                         setRows((rs) =>
                           rs.length > 1
                             ? rs.filter((x) => x.key !== r.key)
-                            : [newRow()],
+                            : [newRow({ unit_price: laborRate })],
                         )
                       }
                       aria-label={`Remove line ${idx + 1}`}
@@ -753,10 +797,6 @@ export function DocumentEditor({
                 aria-label="Sales tax percent"
                 className="w-14 rounded border border-[#c9d0d8] px-1.5 py-0.5 text-right text-sm read-only:bg-[#f4f6f8]"
                 value={taxRate}
-                readOnly={!canManage}
-                title={
-                  canManage ? undefined : 'Set by the owner or an administrator'
-                }
                 onChange={(e) => setTaxRate(e.target.value)}
               />
               <span>%</span>

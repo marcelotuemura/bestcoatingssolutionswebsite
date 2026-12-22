@@ -159,7 +159,7 @@ export type DocumentDraftInput = {
   notes: string;
   terms: string;
   tax_rate: string;
-  /** $/hour; only owner/administrator changes it (enforced in the DB). */
+  /** $/hour for this document. */
   labor_rate?: string;
   surcharge_percent?: string;
   valid_until?: string;
@@ -177,7 +177,6 @@ export type DocumentDraftInput = {
     /** Existing line id, so a copied supply cost / labor rate is kept. */
     id?: string;
     supply_id?: string;
-    /** Owner/administrator only; ignored for invoice staff. */
     markup_percent?: string;
   }[];
 };
@@ -398,8 +397,8 @@ export async function searchCustomersAction(
 export type EditorCustomer = {
   customer: Customer;
   crafts: Craft[];
-  /** Tax and surcharge from this customer's most recent document. */
-  last: { tax_rate: number; surcharge_percent: number } | null;
+  /** Surcharge from this customer's most recent document. */
+  last: { surcharge_percent: number } | null;
 };
 
 /** Only returns customers the database lets this person see (RLS). */
@@ -420,10 +419,10 @@ export async function customerForEditorAction(
         [id],
       );
       const last = await client.query(
-        `select tax_rate, surcharge_percent from (
-           select tax_rate, surcharge_percent, created_at from public.billing_invoices where customer_id = $1
+        `select surcharge_percent from (
+           select surcharge_percent, created_at from public.billing_invoices where customer_id = $1
            union all
-           select tax_rate, surcharge_percent, created_at from public.billing_estimates where customer_id = $1
+           select surcharge_percent, created_at from public.billing_estimates where customer_id = $1
          ) d order by created_at desc limit 1`,
         [id],
       );
@@ -432,7 +431,6 @@ export async function customerForEditorAction(
         crafts: normalizeRows<Craft>(crafts.rows),
         last: last.rows[0]
           ? {
-              tax_rate: Number(last.rows[0].tax_rate),
               surcharge_percent: Number(last.rows[0].surcharge_percent),
             }
           : null,
@@ -545,7 +543,7 @@ export type SupplyOption = {
   sell_price: number;
 };
 
-/** Sell price only — invoice staff never get cost, supplier or markup. */
+/** Sell price only; cost and markup come from supplyCostAction. */
 export async function searchSuppliesAction(
   query: string,
 ): Promise<SupplyOption[]> {
@@ -566,17 +564,14 @@ export async function searchSuppliesAction(
 
 export type SupplyCost = { unit_cost: number; markup_percent: number };
 
-/** Owner/administrator: cost and effective markup (RLS returns nothing to staff). */
+/** Cost and effective markup of one supply, for anyone who may edit billing. */
 export async function supplyCostAction(id: string): Promise<SupplyCost | null> {
   const s = await actorOrError();
   if ('error' in s) return null;
   try {
     return await withBillingActor(s.actor, async (client) => {
       const res = await client.query(
-        `select sp.unit_cost,
-                coalesce(sp.default_markup_percent, st.default_markup_percent) as markup_percent
-           from public.billing_supplies sp, public.billing_settings st
-          where sp.id = $1 and st.id = 1`,
+        'select * from public.billing_supply_cost($1)',
         [id],
       );
       const r = res.rows[0];

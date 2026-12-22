@@ -100,6 +100,9 @@ async function draftEstimate(
   await expect(editor.getByLabel('Line 2 unit')).toHaveValue('hr');
   await editor.getByLabel('Line 2 price').fill('50');
   // Owner sets the labor rate per line: 4 h × 50 = 200 labor, 2 × 50 = 100 supplies.
+  // Tax starts at 0%; this document sets 7%.
+  await expect(editor.locator('#tax')).toHaveValue('0');
+  await editor.locator('#tax').fill('7');
   // 300 → surcharge 3% = 9.00 → tax 7% of 309 = 21.63 → total 330.63
   await expect(editor.locator('#surcharge')).toHaveValue('3');
   await expect(editor.getByTestId('editor-surcharge')).toHaveText('$9.00');
@@ -562,7 +565,7 @@ test('billing: invoice staff sees own work only, asks for access, approver appro
   await staff.close();
 });
 
-test('billing: supplies catalog, hourly labor, staff sees sell price only, customer sees no hours/rate/cost', async ({
+test('billing: supplies catalog, hourly labor, staff sets rates, customer sees no hours/rate/cost', async ({
   page,
   browser,
   baseURL,
@@ -618,22 +621,20 @@ test('billing: supplies catalog, hourly labor, staff sees sell price only, custo
   await expect(sp.getByTestId('customer-card-name')).toHaveText(
     `Labor Customer ${stamp}`,
   );
-  // Rate and tax are fixed for staff.
+  // Defaults: $130/hour and 0% tax. Staff can change both on this document.
   await expect(editor.locator('#labor-rate')).toHaveValue('130');
-  await expect(editor.locator('#labor-rate')).toHaveAttribute('readonly', '');
-  await expect(editor.locator('#tax')).toHaveValue('7');
-  await expect(editor.locator('#tax')).toHaveAttribute('readonly', '');
+  await expect(editor.locator('#tax')).toHaveValue('0');
+  await editor.locator('#tax').fill('7');
   await editor.locator('#title').fill('Hull compound and ceramic');
   await editor
     .getByLabel('Line 1 description')
     .fill('Compound and polish hull');
   await editor.getByLabel('Line 1 quantity').fill('6.5');
-  await expect(editor.getByLabel('Line 1 price')).toHaveValue('130.00');
-  await expect(editor.getByLabel('Line 1 price')).toHaveAttribute(
-    'readonly',
-    '',
-  );
-  // Add a supply from the catalog: sell price only.
+  // The line follows the document rate, and can also be priced on its own.
+  await editor.locator('#labor-rate').fill('150');
+  await expect(editor.getByLabel('Line 1 price')).toHaveValue('150');
+  await editor.getByLabel('Line 1 price').fill('130');
+  // Add a supply from the catalog: cost and markup show, supplier does not.
   await editor.getByTestId('add-supply').click();
   await editor.getByLabel('Search supplies').fill(sku);
   await editor
@@ -641,8 +642,10 @@ test('billing: supplies catalog, hourly labor, staff sees sell price only, custo
     .getByRole('button', { name: new RegExp(`Ceramic coating kit ${stamp}`) })
     .click();
   await expect(editor.getByLabel('Line 2 price')).toHaveValue('13.00');
-  await expect(editor.getByTestId('supply-cost')).toHaveCount(0);
-  await expect(editor).not.toContainText('$10.00');
+  await expect(editor.getByTestId('supply-cost')).toContainText('$10.00');
+  await editor.getByLabel('Line 2 markup').fill('100');
+  await expect(editor.getByLabel('Line 2 price')).toHaveValue('20.00');
+  await editor.getByLabel('Line 2 markup').fill('30');
   await expect(editor).not.toContainText('West Marine');
   // 845 labor + 13 supplies = 858; surcharge 25.74; tax 7% of 883.74 = 61.86; total 945.60
   await expect(editor.getByTestId('editor-labor')).toHaveText('$845.00');
@@ -655,6 +658,42 @@ test('billing: supplies catalog, hourly labor, staff sees sell price only, custo
   await expect(sp).toHaveURL(/\/media\/billing\/estimates\/[0-9a-f-]{36}/);
   const estId = sp.url().split('/').pop()!.split('?')[0]!;
   await expect(sp.getByTestId('editor-total')).toHaveText('$945.60');
+  // Rates survive the save; clearing the tax field means 0%.
+  await expect(editor.locator('#labor-rate')).toHaveValue('150');
+  await expect(editor.getByLabel('Line 1 price')).toHaveValue('130');
+  await expect(editor.getByLabel('Line 2 markup')).toHaveValue('30');
+  await editor.locator('#tax').fill('');
+  await editor.getByRole('button', { name: 'Save draft' }).click();
+  await expect(sp).toHaveURL(/ok=Saved/);
+  await sp.goto(`/media/billing/estimates/${estId}`);
+  await expect(editor.locator('#tax')).toHaveValue('0');
+  await expect(editor.getByTestId('editor-total')).toHaveText('$883.74');
+  await editor.locator('#tax').fill('7');
+  await editor.getByRole('button', { name: 'Save draft' }).click();
+  await expect(sp).toHaveURL(/ok=Saved/);
+  // A returning customer taxed at 7% before still starts at 0%.
+  await sp.goto('/media/billing/invoices/new');
+  await sp.getByTestId('customer-search').fill(`Labor Customer ${stamp}`);
+  await sp
+    .getByRole('button', { name: new RegExp(`Labor Customer ${stamp}`) })
+    .first()
+    .click();
+  await expect(sp.getByTestId('reuse-note')).toContainText('Surcharge 3%');
+  const invEditor = sp.getByTestId('invoice-editor');
+  await expect(invEditor.locator('#tax')).toHaveValue('0');
+  // Removing the only line starts a new one at the document's labor rate.
+  await invEditor.getByLabel('Remove line 1').click();
+  await expect(invEditor.getByLabel('Line 1 price')).toHaveValue('130');
+  await invEditor.getByLabel('Line 1 description').fill('Wash');
+  // Numbers the server would read differently are refused, not saved as $0.
+  await invEditor.getByLabel('Line 1 price').fill('1,200');
+  await invEditor.getByRole('button', { name: 'Save draft' }).click();
+  await expect(invEditor).toContainText('Line 1: price must be a plain number');
+  await invEditor.getByLabel('Line 1 price').fill('1200');
+  await invEditor.getByLabel('Line 1 quantity').fill('');
+  await invEditor.getByRole('button', { name: 'Save draft' }).click();
+  await expect(invEditor).toContainText('Line 1: enter a quantity above 0');
+  await expect(sp).toHaveURL(/invoices\/new/);
 
   // Staff sends; the customer page shows job totals, never hours/rate/cost.
   await sp.goto(`/media/billing/estimates/${estId}?view=paper`);
@@ -688,6 +727,28 @@ test('billing: supplies catalog, hourly labor, staff sees sell price only, custo
   expect(html).not.toMatch(/labor_rate\\?":\s*[1-9]/);
   expect(html).not.toMatch(/unit_cost|markup_percent|West Marine/);
   await shot(page, 'supplies-3-customer-page');
+  // The header band and the line amounts fit a phone screen.
+  await page.setViewportSize({ width: 375, height: 812 });
+  expect(
+    await page.evaluate(() => {
+      const paper = document.querySelector('[data-testid="paper"]')!;
+      const band = paper.querySelector('header')!;
+      return (
+        document.documentElement.scrollWidth <= window.innerWidth &&
+        band.scrollWidth <= band.clientWidth &&
+        band.getBoundingClientRect().right <=
+          paper.getBoundingClientRect().right
+      );
+    }),
+  ).toBe(true);
+  await shot(page, 'supplies-3-customer-phone');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  if (SHOTS) {
+    await page.pdf({
+      path: path.join(SHOTS, 'supplies-3-customer-print.pdf'),
+      format: 'Letter',
+    });
+  }
   const pdf = await page.request.get(`${publicUrl}/pdf`);
   expect(pdf.status()).toBe(200);
   if (SHOTS) {
@@ -697,6 +758,50 @@ test('billing: supplies catalog, hourly labor, staff sees sell price only, custo
       await pdf.body(),
     );
   }
+
+  // A catalog cost change never reaches a draft, even when it is saved twice
+  // without reloading the page.
+  await page.goto('/media/billing/estimates/new');
+  await page.getByTestId('customer-search').fill(`Labor Customer ${stamp}`);
+  await page
+    .getByRole('button', { name: new RegExp(`Labor Customer ${stamp}`) })
+    .first()
+    .click();
+  const own = page.getByTestId('estimate-editor');
+  await own.getByTestId('add-supply').click();
+  await own.getByLabel('Search supplies').fill(sku);
+  await own
+    .getByTestId('supply-picker')
+    .getByRole('button', { name: new RegExp(`Ceramic coating kit ${stamp}`) })
+    .click();
+  await expect(own.getByLabel('Line 1 price')).toHaveValue('13.00');
+  await own.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page).toHaveURL(/estimates\/[0-9a-f-]{36}/);
+  const draftUrl = page.url().split('?')[0]!;
+  await page.goto('/media/billing/supplies');
+  await page
+    .getByTestId('supplies-table')
+    .getByRole('row', { name: new RegExp(sku) })
+    .getByRole('link', { name: 'Edit' })
+    .click();
+  await expect(page.locator('#unit_cost')).toHaveValue(/^10/);
+  await page.locator('#unit_cost').fill('12');
+  await page.getByRole('button', { name: /Save/ }).click();
+  await expect(page.getByTestId('supplies-table')).toContainText('$15.60');
+  await page.goto(draftUrl);
+  for (const title of ['First save', 'Second save']) {
+    const saved = page.waitForResponse(
+      (r) => r.request().method() === 'POST' && r.url().includes('/estimates/'),
+    );
+    await own.locator('#title').fill(title);
+    await own.getByRole('button', { name: 'Save draft' }).click();
+    await saved;
+    await expect(page).toHaveURL(/ok=Saved/);
+    await page.waitForLoadState('networkidle');
+  }
+  await page.goto(draftUrl);
+  await expect(own.locator('#title')).toHaveValue('Second save');
+  await expect(own.getByLabel('Line 1 price')).toHaveValue('13.00');
 
   // Owner sees the margin (cost 10 vs sell 13).
   await page.goto(`/media/billing/estimates/${estId}`);

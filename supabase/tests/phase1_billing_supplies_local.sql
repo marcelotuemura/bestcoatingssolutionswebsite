@@ -9,6 +9,8 @@ declare
   sup public.billing_suppliers;
   kit public.billing_supplies;
   tape public.billing_supplies;
+  staff_b uuid := '99999999-9999-9999-9999-999999999903';
+  bad jsonb;
   cust public.billing_customers;
   est public.billing_estimates;
   inv public.billing_invoices;
@@ -29,11 +31,11 @@ begin
     'unit_cost', 4.99, 'unit', 'roll', 'default_markup_percent', 50));
   reset role;
 
-  -- ── Invoice staff: no costs, no catalog edits, sell price only ────────
+  -- ── Invoice staff: no catalog table, no catalog edits ─────────────────
   perform test_helpers.as_staff(staff_a);
   set local role authenticated;
   select count(*) into n from public.billing_supplies;
-  if n <> 0 then reset role; raise exception 'FAIL: staff reads supplies (costs)'; end if;
+  if n <> 0 then reset role; raise exception 'FAIL: staff reads the supplies catalog'; end if;
   select count(*) into n from public.billing_suppliers;
   if n <> 0 then reset role; raise exception 'FAIL: staff reads suppliers'; end if;
   perform test_helpers.expect_denied(
@@ -47,39 +49,111 @@ begin
   if num <> 7.49 then reset role; raise exception 'FAIL: tape sell price %', num; end if;
 
   cust := public.billing_save_customer('{"display_name":"Supply Test Owner"}'::jsonb);
-  -- Staff tries to set the labor rate, the line rate, the tax and a supply price/markup.
+  -- Defaults: tax 0%, labor $130, markup from the catalog.
   est := public.billing_save_estimate(jsonb_build_object(
-    'customer_id', cust.id, 'title', 'Supplies', 'labor_rate', 200, 'tax_rate', 0,
-    'surcharge_percent', 3,
+    'customer_id', cust.id, 'title', 'Supplies', 'surcharge_percent', 3,
     'items', jsonb_build_array(
-      jsonb_build_object('kind', 'labor', 'description', 'Prep and apply', 'quantity', 1.5, 'unit_price', 500),
-      jsonb_build_object('supply_id', kit.id, 'quantity', 3, 'unit_price', 1, 'markup_percent', 0))));
+      jsonb_build_object('kind', 'labor', 'description', 'Prep and apply', 'quantity', 1.5),
+      jsonb_build_object('supply_id', kit.id, 'quantity', 3, 'unit_price', 1))));
+  -- 1.5 h × 130 = 195.00; 3 × 13.00 = 39.00 (a typed supply price is ignored);
+  -- sub 234.00; surcharge 7.02; tax 0; total 241.02
+  if est.labor_rate <> 130 or est.tax_rate <> 0 or est.labor_subtotal <> 195
+     or est.supplies_subtotal <> 39 or est.surcharge_amount <> 7.02
+     or est.tax_amount <> 0 or est.total <> 241.02 then
+    reset role; raise exception 'FAIL: staff default totals % % % % %', est.labor_subtotal,
+      est.supplies_subtotal, est.surcharge_amount, est.tax_amount, est.total;
+  end if;
   perform test_helpers.expect_denied(format(
     $q$select public.billing_document_margin('estimate', '%s')$q$, est.id), 'staff margin');
-  select count(*) into n from public.billing_line_costs;
-  if n <> 0 then reset role; raise exception 'FAIL: staff reads line costs'; end if;
-  reset role;
-  -- 1.5 h × 130 = 195.00; 3 × 13.00 = 39.00; sub 234.00; surcharge 7.02;
-  -- tax 7% of 241.02 = 16.8714 → 16.87; total 257.89
-  if est.labor_rate <> 130 or est.tax_rate <> 7 then
-    raise exception 'FAIL: staff changed rate % or tax %', est.labor_rate, est.tax_rate;
-  end if;
-  if est.labor_subtotal <> 195 or est.supplies_subtotal <> 39 or est.surcharge_amount <> 7.02
-     or est.tax_amount <> 16.87 or est.total <> 257.89 then
-    raise exception 'FAIL: staff estimate totals % % % % %', est.labor_subtotal,
-      est.supplies_subtotal, est.surcharge_amount, est.tax_amount, est.total;
+  -- Staff reads the cost and markup of a supply, and of lines on own documents.
+  select * into r from public.billing_supply_cost(tape.id);
+  if r.unit_cost <> 4.99 or r.markup_percent <> 50 then
+    reset role; raise exception 'FAIL: supply cost % %', r.unit_cost, r.markup_percent;
   end if;
   select li.id, li.unit_price, li.unit, c.unit_cost, c.markup_percent into r
     from public.billing_line_items li join public.billing_line_costs c on c.line_id = li.id
    where li.document_id = est.id;
-  if r.unit_price <> 13 or r.unit <> 'kit' or r.unit_cost <> 10 or r.markup_percent <> 30 then
+  reset role;
+  if r.id is null or r.unit_price <> 13 or r.unit <> 'kit' or r.unit_cost <> 10 or r.markup_percent <> 30 then
     raise exception 'FAIL: copied cost % % % %', r.unit_price, r.unit, r.unit_cost, r.markup_percent;
   end if;
   line_id := r.id;
-  select unit, unit_price into r from public.billing_line_items
-   where document_id = est.id and kind = 'labor';
-  if r.unit <> 'hr' or r.unit_price <> 130 then raise exception 'FAIL: labor line % %', r.unit, r.unit_price; end if;
-  raise notice 'PASS: billing_supplies_staff_sell_price_only';
+  -- Another staff member sees neither the document nor its costs, and cannot edit it.
+  perform test_helpers.as_staff(staff_b);
+  set local role authenticated;
+  select count(*) into n from public.billing_line_costs;
+  if n <> 0 then reset role; raise exception 'FAIL: staff reads costs of another member''s document'; end if;
+  begin
+    perform public.billing_save_estimate(jsonb_build_object('id', est.id, 'customer_id', cust.id, 'tax_rate', 9));
+    n := 1;
+  exception when others then n := 0;
+  end;
+  reset role;
+  if n <> 0 then raise exception 'FAIL: staff edits another member''s document'; end if;
+
+  -- Staff sets every rate on their own draft: tax 7%, labor 200, own line price, markup 0%.
+  perform test_helpers.as_staff(staff_a);
+  set local role authenticated;
+  inv := public.billing_save_invoice(jsonb_build_object(
+    'customer_id', cust.id, 'title', 'Staff rates', 'labor_rate', 200, 'tax_rate', 7,
+    'surcharge_percent', 0,
+    'items', jsonb_build_array(
+      jsonb_build_object('kind', 'labor', 'description', 'At document rate', 'quantity', 1),
+      jsonb_build_object('kind', 'labor', 'description', 'Own price', 'quantity', 2, 'unit_price', 90),
+      jsonb_build_object('supply_id', kit.id, 'quantity', 2, 'markup_percent', 0))));
+  -- 200 + 180 = 380; 2 × 10.00 = 20; sub 400; tax 28.00; total 428.00
+  if inv.labor_rate <> 200 or inv.tax_rate <> 7 or inv.labor_subtotal <> 380
+     or inv.supplies_subtotal <> 20 or inv.tax_amount <> 28 or inv.total <> 428 then
+    reset role; raise exception 'FAIL: staff rates % % % % %', inv.labor_rate, inv.tax_rate,
+      inv.labor_subtotal, inv.supplies_subtotal, inv.total;
+  end if;
+  inv := public.billing_save_invoice(jsonb_build_object('id', inv.id, 'customer_id', cust.id, 'tax_rate', 0));
+  if inv.tax_amount <> 0 or inv.total <> 400 then reset role; raise exception 'FAIL: staff back to 0%% tax %', inv.total; end if;
+  -- Markup is priced from the two decimals it is stored with: 10 at 33.335% → 33.34% → 13.33.
+  inv := public.billing_save_invoice(jsonb_build_object('id', inv.id, 'customer_id', cust.id,
+    'items', jsonb_build_array(jsonb_build_object('supply_id', kit.id, 'quantity', 100, 'markup_percent', 33.335))));
+  select c.markup_percent into num from public.billing_line_costs c
+    join public.billing_line_items li on li.id = c.line_id where li.document_id = inv.id;
+  if num <> 33.34 or inv.total <> 1333 then reset role; raise exception 'FAIL: markup rounding % %', num, inv.total; end if;
+  -- Out of range is refused; company-wide defaults stay owner/administrator only.
+  begin
+    perform public.billing_save_invoice(jsonb_build_object('id', inv.id, 'customer_id', cust.id, 'tax_rate', 31));
+    n := 1;
+  exception when check_violation then n := 0;
+  end;
+  if n <> 0 then reset role; raise exception 'FAIL: 31%% tax accepted'; end if;
+  for bad in select * from (values
+    ('{"labor_rate":"NaN"}'::jsonb), ('{"tax_rate":"NaN"}'),
+    ('{"items":[{"kind":"labor","description":"x","quantity":"NaN"}]}'),
+    ('{"items":[{"kind":"labor","description":"x","quantity":1,"unit_price":"NaN"}]}')) v(j)
+  loop
+    begin
+      perform public.billing_save_invoice(jsonb_build_object('id', inv.id, 'customer_id', cust.id) || bad);
+      n := 1;
+    exception when check_violation then n := 0;
+    end;
+    if n <> 0 then reset role; raise exception 'FAIL: NaN accepted %', bad; end if;
+  end loop;
+  perform test_helpers.expect_denied(
+    $q$select public.billing_save_settings('{"default_tax_rate":7}'::jsonb)$q$, 'staff default tax');
+  inv := public.billing_mark_invoice_sent(inv.id);
+  begin
+    perform public.billing_save_invoice(jsonb_build_object('id', inv.id, 'customer_id', cust.id, 'tax_rate', 5));
+    n := 1;
+  exception when others then n := 0;
+  end;
+  reset role;
+  if n <> 0 then raise exception 'FAIL: staff changed rates on a sent invoice'; end if;
+  -- A signed-in user with no billing role gets no cost.
+  perform test_helpers.as_staff('99999999-9999-9999-9999-999999999904');
+  set local role authenticated;
+  perform test_helpers.expect_denied(format(
+    $q$select * from public.billing_supply_cost('%s')$q$, kit.id), 'editor supply cost');
+  reset role;
+  if has_function_privilege('anon', 'public.billing_supply_cost(uuid)', 'execute') then
+    raise exception 'FAIL: anon can read supply cost';
+  end if;
+  raise notice 'PASS: billing_staff_rates_and_tax_default_zero';
 
   -- ── Cost copied at add time: a later catalog change does not move it ──
   perform test_helpers.as_staff(owner1);

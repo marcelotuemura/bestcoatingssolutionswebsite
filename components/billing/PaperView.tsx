@@ -42,31 +42,22 @@ export function PaperView(props: Props) {
       className="paper mx-auto max-w-[820px] border border-[#d7dde4] bg-white p-6 text-[13px] text-[#0a1a2f] sm:p-9 print:max-w-none print:border-0 print:p-0"
       data-testid="paper"
     >
-      <header className="flex flex-wrap items-start justify-between gap-4 sm:flex-nowrap">
-        <div>
-          <img
-            src="/brand/bcs-logo-official.png"
-            alt={settings.company_name}
-            width={170}
-            height={65}
-            className="h-auto w-[150px] sm:w-[170px]"
-          />
-          <p className="mt-2 text-xs text-[#5b6675]">
-            {[
-              settings.company_address,
-              settings.company_phone,
-              settings.company_email,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
-        </div>
-        <div className="shrink-0 text-right">
+      {/* Black band: the official logo is drawn for a black background.
+          print-color-adjust keeps the band when the page is printed. */}
+      <header className="-mx-6 -mt-6 flex flex-wrap items-center justify-between gap-4 bg-black px-6 py-4 text-white [print-color-adjust:exact] sm:-mx-9 sm:-mt-9 sm:flex-nowrap sm:px-9 print:mx-0 print:mt-0">
+        <img
+          src="/brand/bcs-logo-document.jpg"
+          alt={settings.company_name}
+          width={212}
+          height={82}
+          className="h-auto w-[180px] sm:w-[212px]"
+        />
+        <div className="w-full shrink-0 text-right sm:w-auto">
           <p className="text-[26px] leading-none font-bold tracking-[0.12em]">
             {props.kind === 'estimate' ? 'ESTIMATE' : 'INVOICE'}
           </p>
           <p
-            className="mt-1 font-semibold text-[#0066cc]"
+            className="mt-1 font-semibold text-[#6db6ff]"
             data-testid="doc-number"
           >
             {doc.number}
@@ -74,13 +65,13 @@ export function PaperView(props: Props) {
           <table className="mt-2 ml-auto text-xs">
             <tbody>
               <tr>
-                <td className="pr-3 text-[#5b6675]">Date</td>
+                <td className="pr-3 text-[#c3ccd6]">Date</td>
                 <td className="text-right font-semibold">
                   {fmtDate(doc.issue_date)}
                 </td>
               </tr>
               <tr>
-                <td className="pr-3 text-[#5b6675]">
+                <td className="pr-3 text-[#c3ccd6]">
                   {est ? 'Valid until' : 'Due date'}
                 </td>
                 <td className="text-right font-semibold">
@@ -91,8 +82,17 @@ export function PaperView(props: Props) {
           </table>
         </div>
       </header>
+      <p className="mt-3 text-xs text-[#5b6675]">
+        {[
+          settings.company_address,
+          settings.company_phone,
+          settings.company_email,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </p>
 
-      <div className="mt-6 border-t-2 border-b border-[#0a1a2f] border-b-[#0a1a2f]/40 py-2">
+      <div className="mt-4 border-t-2 border-b border-[#0a1a2f] border-b-[#0a1a2f]/40 py-2">
         <p className="font-semibold">{doc.title || '\u00a0'}</p>
       </div>
 
@@ -159,9 +159,15 @@ export function PaperView(props: Props) {
           <tr className="bg-[#0a1a2f] text-left text-[10px] font-bold tracking-wide text-white">
             <th className="w-7 px-2 py-1.5">#</th>
             <th className="px-2 py-1.5">DESCRIPTION</th>
-            <th className="w-14 px-2 py-1.5 text-right">QTY</th>
-            <th className="w-12 px-2 py-1.5 text-right">UNIT</th>
-            <th className="w-24 px-2 py-1.5 text-right">PRICE</th>
+            <th className="hidden w-14 px-2 py-1.5 text-right sm:table-cell">
+              QTY
+            </th>
+            <th className="hidden w-12 px-2 py-1.5 text-right sm:table-cell">
+              UNIT
+            </th>
+            <th className="hidden w-24 px-2 py-1.5 text-right sm:table-cell">
+              PRICE
+            </th>
             <th className="w-24 px-2 py-1.5 text-right">AMOUNT</th>
           </tr>
         </thead>
@@ -174,15 +180,21 @@ export function PaperView(props: Props) {
                 {item.details ? (
                   <div className="text-xs text-[#5b6675]">{item.details}</div>
                 ) : null}
+                {/* Phones have no room for the quantity and price columns. */}
+                {item.kind !== 'labor' ? (
+                  <div className="text-xs text-[#5b6675] sm:hidden">
+                    {item.quantity} {item.unit} × {formatUsd(item.unit_price)}
+                  </div>
+                ) : null}
               </td>
               {/* Labor: job total only — customers never see hours or rate. */}
-              <td className="px-2 py-2 text-right">
+              <td className="hidden px-2 py-2 text-right sm:table-cell">
                 {item.kind === 'labor' ? '' : item.quantity}
               </td>
-              <td className="px-2 py-2 text-right">
+              <td className="hidden px-2 py-2 text-right sm:table-cell">
                 {item.kind === 'labor' ? '' : item.unit}
               </td>
-              <td className="px-2 py-2 text-right">
+              <td className="hidden px-2 py-2 text-right sm:table-cell">
                 {item.kind === 'labor' ? '' : formatUsd(item.unit_price)}
               </td>
               <td className="px-2 py-2 text-right font-semibold">

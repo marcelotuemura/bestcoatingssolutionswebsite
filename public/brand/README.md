@@ -28,6 +28,12 @@ the transparent version would look washed out).
 When any official file is present, the header/footer switch from the text
 wordmark to the image automatically (`config/brand-logo.ts`).
 
+### Estimates and invoices
+
+`bcs-logo-document.jpg` is `bcs-logo-official.png` flattened onto pure black for
+the black header band on estimates and invoices (PDF and web page). Do not put the
+transparent files on white: they wash out.
+
 ## Not the official logo
 
 | File | Role |
