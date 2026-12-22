@@ -1,3 +1,4 @@
+import { pagePhotos } from '@/config/page-photos';
 import { ContactPageView } from '@/components/conversion/ContactPageView';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { isLocale, type Locale } from '@/i18n/config';
@@ -20,6 +21,7 @@ export async function generateMetadata({
     path: '/contact',
     title: dictionary.conversion.contact.metaTitle,
     description: dictionary.conversion.contact.metaDescription,
+    photo: pagePhotos.contact,
   });
 }
 

@@ -159,9 +159,7 @@ test.describe('Phase 5 — Service area', () => {
     await expect(
       page.getByTestId('service-area-fort-lauderdale'),
     ).toBeVisible();
-    await expect(
-      page.getByTestId('service-area-map-placeholder'),
-    ).toBeVisible();
+    await expect(page.getByTestId('service-area-map')).toBeVisible();
     await expect(page.getByTestId('marina-directory-pending')).toBeVisible();
     await expect(page.getByText(/123 Main/i)).toHaveCount(0);
     await expect(page.getByText(/preferred marina partner/i)).toHaveCount(0);

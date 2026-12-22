@@ -114,7 +114,7 @@ test.describe('Phase 3 polish — consistency audits', () => {
     await expect(page.getByText(/FAA repair station/i).first()).toBeVisible();
   });
 
-  test('projects placeholders use Future Project / Placeholder Image wording', async ({
+  test('projects page shows photos instead of placeholder wording', async ({
     page,
   }) => {
     await page.goto('/en/projects');
@@ -122,8 +122,9 @@ test.describe('Phase 3 polish — consistency audits', () => {
     await expect(
       page.getByText(/Repair stories in preparation|Coming Soon/i).first(),
     ).toBeVisible();
-    await expect(page.getByText(/Future Project/i).first()).toBeVisible();
-    await expect(page.getByText(/Placeholder Image/i).first()).toBeVisible();
+    await expect(page.getByTestId('project-sequences')).toBeVisible();
+    await expect(page.getByText(/Future Project/i)).toHaveCount(0);
+    await expect(page.getByText(/Placeholder Image/i)).toHaveCount(0);
   });
 
   test('localized metadata includes canonical, hreflang, OG, Twitter, JSON-LD', async ({

@@ -1,3 +1,4 @@
+import { pagePhotos } from '@/config/page-photos';
 import { buttonClassName } from '@/components/ui/Button';
 import { ButtonLink } from '@/components/ui/ButtonLink';
 import { Container } from '@/components/ui/Container';
@@ -9,6 +10,7 @@ import {
   EstimateCtaBand,
   PageHero,
 } from '@/components/marketing';
+import { ServiceAreaMap } from '@/components/map/ServiceAreaMap';
 import { ContactForm } from '@/components/forms/ContactForm';
 import { businessHours } from '@/config/business-hours';
 import { estimatePolicy } from '@/config/estimate-policy';
@@ -47,7 +49,13 @@ export function ContactPageView({
         </Container>
       </Section>
 
-      <PageHero eyebrow={copy.eyebrow} title={copy.title} lead={copy.lead} />
+      <PageHero
+        eyebrow={copy.eyebrow}
+        title={copy.title}
+        lead={copy.lead}
+        photo={pagePhotos.contact}
+        locale={locale}
+      />
 
       <ContentSection id="direct-contact" title={copy.directTitle}>
         <ul className="mt-6 space-y-3">
@@ -113,12 +121,7 @@ export function ContactPageView({
       </Section>
 
       <ContentSection id="map" title={copy.mapTitle}>
-        <div
-          className="border-border bg-bg-secondary mt-6 flex aspect-[16/9] max-w-3xl items-center justify-center rounded-[var(--radius-media)] border border-dashed p-6 text-center"
-          data-testid="map-placeholder"
-        >
-          <p className="text-text-muted text-sm">{copy.mapPlaceholder}</p>
-        </div>
+        <ServiceAreaMap locale={locale} />
       </ContentSection>
 
       <ContentSection id="what-next" title={copy.nextTitle}>

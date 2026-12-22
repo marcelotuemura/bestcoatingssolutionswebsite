@@ -1,3 +1,4 @@
+import { pagePhotos } from '@/config/page-photos';
 import { EstimateRequestPageView } from '@/components/conversion/EstimateRequestPageView';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { isLocale, type Locale } from '@/i18n/config';
@@ -19,6 +20,7 @@ export async function generateMetadata({
     path: '/estimate-request',
     title: dictionary.conversion.estimate.metaTitle,
     description: dictionary.conversion.estimate.metaDescription,
+    photo: pagePhotos.estimate,
   });
 }
 

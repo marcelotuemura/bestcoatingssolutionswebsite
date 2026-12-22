@@ -64,8 +64,6 @@ export const conversionEs: DictionaryShape<ConversionCopy> = {
     formLead:
       'Cuéntenos cómo podemos ayudar. Para proyectos de aviación, describa la necesidad de refinación cosmética aquí — daremos seguimiento. Los estimados marinos también usan el formulario dedicado.',
     mapTitle: 'Ubicación',
-    mapPlaceholder:
-      'Imagen provisional — mapa no configurado. No se publica dirección postal en este sitio.',
     nextTitle: 'Qué sigue',
     nextSteps: [
       'Revisamos su mensaje.',

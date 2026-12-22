@@ -24,15 +24,6 @@ export interface ServiceAreaConfig {
   readonly travelNotes: readonly ServiceAreaLocation[];
   readonly inspectionNotes: readonly ServiceAreaLocation[];
   readonly limitations: readonly ServiceAreaLocation[];
-  /**
-   * Map treatment — lightweight static placeholder only.
-   * Do not add a map SDK until owner-approved.
-   */
-  readonly map: {
-    readonly treatment: 'placeholder' | 'static';
-    readonly labelEn: string;
-    readonly labelEs: string;
-  };
 }
 
 export const serviceAreaConfig: ServiceAreaConfig = {
@@ -98,13 +89,6 @@ export const serviceAreaConfig: ServiceAreaConfig = {
         'Mencionar el Sur de la Florida o Fort Lauderdale no significa que BCS atienda cada marina o cada ciudad de la región.',
     },
   ],
-  map: {
-    treatment: 'placeholder',
-    labelEn:
-      'Map placeholder — approved location map treatment pending. Not a live map and not a shop address.',
-    labelEs:
-      'Marcador de mapa — tratamiento de mapa aprobado pendiente. No es un mapa en vivo ni una dirección de taller.',
-  },
 };
 
 function isApprovedPublished(entry: ServiceAreaLocation): boolean {

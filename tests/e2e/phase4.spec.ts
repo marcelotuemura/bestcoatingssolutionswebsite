@@ -33,8 +33,8 @@ test.describe('Phase 4 — Contact', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(page.getByTestId('contact-phone')).toBeVisible();
     await expect(page.getByTestId('contact-email')).toBeVisible();
-    await expect(page.getByTestId('map-placeholder')).toContainText(
-      /Placeholder Image|map/i,
+    await expect(page.getByTestId('service-area-map')).toContainText(
+      /not a shop address/i,
     );
   });
 

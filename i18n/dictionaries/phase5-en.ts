@@ -27,9 +27,9 @@ export const phase5En = {
     linkEstimate: 'Request an Estimate',
     linkContact: 'Tell Us About Your Project',
     linkResources: 'Resources',
-    frameworkTitle: 'How we tell a repair story',
-    frameworkBody:
-      'Each published project can include what happened, how it was repaired, materials, before / during / after photos, and related services — only with approval and consent.',
+    sequencesTitle: 'Two hulls, start to finish',
+    sequencesBody:
+      'Photos from our shop, in the order the work went. Written case studies follow only when the owner and customer approve them.',
     labels: {
       category: 'Category',
       overview: 'Project overview',

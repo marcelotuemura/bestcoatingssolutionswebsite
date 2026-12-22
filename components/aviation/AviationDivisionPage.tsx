@@ -10,6 +10,7 @@ import { ButtonLink } from '@/components/ui/ButtonLink';
 import { Container } from '@/components/ui/Container';
 import { Heading } from '@/components/ui/Heading';
 import { Section } from '@/components/ui/Section';
+import { aviationArt } from '@/config/page-photos';
 import { marketingPlaceholders } from '@/config/marketing-placeholders';
 import { routes } from '@/config/routes';
 import type { Dictionary } from '@/i18n/get-dictionary';
@@ -51,7 +52,8 @@ export function AviationDivisionPage({
         title={copy.title}
         lead={copy.lead}
         imageSrc={marketingPlaceholders.aviationHero.src}
-        imageLabel={dictionary.placeholder.mediaLabel}
+        imageAlt={aviationArt.alt[locale]}
+        imageLabel={copy.imageLabel}
       >
         <p
           className="text-text-secondary border-border bg-surface/50 max-w-xl rounded-[var(--radius-control)] border px-4 py-3 text-sm text-pretty"

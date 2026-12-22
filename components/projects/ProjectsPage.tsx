@@ -1,21 +1,12 @@
 import { pagePhotos } from '@/config/page-photos';
 import Link from 'next/link';
-import { CaseStudyFramework } from '@/components/case-study';
 import { ProjectsEmptyState } from '@/components/portfolio/ProjectsEmptyState';
+import { ProjectSequences } from '@/components/projects/ProjectSequences';
 import { TestimonialCollection } from '@/components/testimonials/TestimonialCollection';
-import {
-  Breadcrumbs,
-  ContentSection,
-  EstimateCtaBand,
-  PageHero,
-} from '@/components/marketing';
+import { Breadcrumbs, EstimateCtaBand, PageHero } from '@/components/marketing';
 import { Container } from '@/components/ui/Container';
 import { Section } from '@/components/ui/Section';
-import {
-  getProjectFrameworkDemo,
-  getPublishedProjects,
-  getVisibleProjects,
-} from '@/config/projects';
+import { getPublishedProjects, getVisibleProjects } from '@/config/projects';
 import { getPublishedTestimonials } from '@/config/testimonials';
 import type { Dictionary } from '@/i18n/get-dictionary';
 import type { Locale } from '@/i18n/config';
@@ -32,7 +23,6 @@ export function ProjectsPage({
   const published = getPublishedProjects();
   const visible = getVisibleProjects();
   const fixtures = visible.filter((project) => project.isTestFixture);
-  const framework = getProjectFrameworkDemo();
   const testimonials = getPublishedTestimonials();
 
   return (
@@ -113,18 +103,11 @@ export function ProjectsPage({
         </Container>
       </Section>
 
-      <ContentSection
-        id="framework"
-        title={copy.frameworkTitle}
-        body={copy.frameworkBody}
-      >
-        <CaseStudyFramework
-          locale={locale}
-          dictionary={dictionary}
-          project={framework}
-          labels={dictionary.pages.projects.labels}
-        />
-      </ContentSection>
+      <ProjectSequences
+        locale={locale}
+        title={copy.sequencesTitle}
+        body={copy.sequencesBody}
+      />
 
       <Section>
         <Container>
