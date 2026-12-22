@@ -16,7 +16,7 @@ export function ErrorSummary({
       id="form-error-summary"
       role="alert"
       tabIndex={-1}
-      className="mb-6 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-4"
+      className="mb-6 scroll-mt-28 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-4"
       data-testid="form-error-summary"
     >
       <p className="font-medium text-amber-100">{title}</p>

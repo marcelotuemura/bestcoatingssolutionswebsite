@@ -9,6 +9,9 @@ const billingOutbox =
   process.env.BILLING_EMAIL_OUTBOX_DIR ??
   path.join(os.tmpdir(), `bcs-billing-outbox-e2e-${PORT}`);
 
+/** Contact and Estimate form emails are written here (read by phase4 E2E). */
+export const formOutbox = path.join(os.tmpdir(), `bcs-form-outbox-e2e-${PORT}`);
+
 /**
  * End-to-end test configuration.
  *
@@ -52,6 +55,9 @@ export default defineConfig({
       // stand-in unless BILLING_E2E_STRIPE=real (Stripe test keys + CLI).
       BILLING_EMAIL_MODE: 'test',
       BILLING_EMAIL_OUTBOX_DIR: billingOutbox,
+      // Contact and Estimate forms: write to a file, never send.
+      FORM_DELIVERY_MODE: 'test',
+      FORM_DELIVERY_OUTBOX_DIR: formOutbox,
       BILLING_PUBLIC_BASE_URL: baseURL,
       BILLING_STRIPE_MODE:
         process.env.BILLING_E2E_STRIPE === 'real' ? '' : 'fake',

@@ -1,5 +1,31 @@
 import { test, expect } from '@playwright/test';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { formOutbox } from '../../playwright.config';
 import { estimateServiceOptions } from '../../config/form-options';
+
+interface SentForm {
+  readonly subject: string;
+  readonly text: string;
+  readonly replyTo: string;
+  readonly attachments: readonly { filename: string; bytes: number }[];
+}
+/** Emails the forms produced during this run (test mode writes files). */
+function sentForms(match: string): SentForm[] {
+  if (!existsSync(formOutbox)) return [];
+  return readdirSync(formOutbox)
+    .map(
+      (name) =>
+        JSON.parse(
+          readFileSync(path.join(formOutbox, name), 'utf8'),
+        ) as SentForm,
+    )
+    .filter((mail) => mail.text.includes(match));
+}
+const refuse = (page: import('@playwright/test').Page) =>
+  page.route('**/api/forms/*', (route) =>
+    route.fulfill({ status: 502, json: { ok: false, code: 'send_failed' } }),
+  );
 
 test.describe('Phase 4 — Contact', () => {
   test('English contact page loads with one H1 and links', async ({ page }) => {
@@ -19,23 +45,29 @@ test.describe('Phase 4 — Contact', () => {
   });
 
   test('required validation and keyboard-accessible form', async ({ page }) => {
+    const message = `Gelcoat repair advice ${Date.now()}`;
     await page.goto('/en/contact');
     await page.getByTestId('contact-submit').click();
     await expect(page.getByTestId('form-error-summary')).toBeVisible();
     await page.getByLabel(/Full name/i).fill('Alex Rivera');
     await page.getByLabel(/^Email/i).fill('alex@example.com');
     await page.getByLabel(/^Phone/i).fill('305-747-8352');
-    await page
-      .getByLabel(/^Message/i)
-      .fill('Looking for gelcoat repair advice.');
+    await page.getByLabel(/^Message/i).fill(message);
     await page.getByLabel(/I understand this message/i).check();
     await page.getByTestId('contact-submit').click();
     await expect(page).toHaveURL(/\/en\/thank-you\?type=contact$/);
     expect(page.url()).not.toMatch(/alex@example.com|305-747/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Message sent',
+    );
+    const mails = sentForms(message);
+    expect(mails).toHaveLength(1);
+    expect(mails[0]!.replyTo).toBe('alex@example.com');
   });
 
-  test('simulated failure retains data', async ({ page }) => {
-    await page.goto('/en/contact?simulateFailure=1');
+  test('failed delivery says so and retains data', async ({ page }) => {
+    await refuse(page);
+    await page.goto('/en/contact');
     await page.getByLabel(/Full name/i).fill('Alex Rivera');
     await page.getByLabel(/^Email/i).fill('alex@example.com');
     await page.getByLabel(/^Phone/i).fill('305-747-8352');
@@ -44,7 +76,9 @@ test.describe('Phase 4 — Contact', () => {
       .fill('Looking for gelcoat repair advice.');
     await page.getByLabel(/I understand this message/i).check();
     await page.getByTestId('contact-submit').click();
-    await expect(page.getByTestId('form-error-summary')).toBeVisible();
+    await expect(page.getByTestId('form-error-summary')).toContainText(
+      /was not sent.*305-747-8352/i,
+    );
     await expect(page.getByLabel(/Full name/i)).toHaveValue('Alex Rivera');
     await expect(page).toHaveURL(/contact/);
   });
@@ -70,6 +104,7 @@ test.describe('Phase 4 — Estimate request', () => {
   test('English complete flow to thank you without PII in URL', async ({
     page,
   }) => {
+    const damage = `Starboard gelcoat crack near the platform ${Date.now()}`;
     await page.goto('/en/estimate-request');
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(page.getByTestId('estimate-no-aviation-notice')).toContainText(
@@ -87,12 +122,31 @@ test.describe('Phase 4 — Estimate request', () => {
     await expect(page.getByText(/Aircraft Refinishing/i)).toHaveCount(0);
     await page.getByTestId('estimate-next').click();
 
-    await page
-      .getByLabel(/Damage description/i)
-      .fill('Starboard gelcoat crack near the swim platform needs repair.');
+    await page.getByLabel(/Damage description/i).fill(damage);
     await page.getByTestId('estimate-next').click();
 
-    // Photos optional — continue
+    // Eight photos, over 4.5 MB together: they must be shrunk to be accepted.
+    const noisy = await page.evaluate(async () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1600;
+      canvas.height = 1200;
+      const context = canvas.getContext('2d')!;
+      const pixels = context.createImageData(1600, 1200);
+      for (let i = 0; i < pixels.data.length; i += 1) {
+        pixels.data[i] = i % 4 === 3 ? 255 : 100 + Math.random() * 60;
+      }
+      context.putImageData(pixels, 0, 0);
+      return canvas.toDataURL('image/jpeg', 0.95).split(',')[1]!;
+    });
+    const buffer = Buffer.from(noisy, 'base64');
+    expect(buffer.length * 8).toBeGreaterThan(4.5 * 1024 * 1024);
+    await page.locator('#photos').setInputFiles(
+      Array.from({ length: 8 }, (_, i) => ({
+        name: `damage-${i}.jpg`,
+        mimeType: 'image/jpeg',
+        buffer,
+      })),
+    );
     await page.getByTestId('estimate-next').click();
 
     await expect(page.getByTestId('step-review')).toBeVisible();
@@ -103,6 +157,12 @@ test.describe('Phase 4 — Estimate request', () => {
     await page.getByTestId('estimate-submit').click();
     await expect(page).toHaveURL(/\/en\/thank-you\?type=estimate$/);
     expect(page.url()).not.toMatch(/alex@example|Sea Ray|305-555/);
+    const mails = sentForms(damage);
+    expect(mails).toHaveLength(1);
+    expect(mails[0]!.subject).toContain('2019 Sea Ray Sundancer');
+    expect(mails[0]!.attachments).toHaveLength(8);
+    const bytes = mails[0]!.attachments.reduce((sum, a) => sum + a.bytes, 0);
+    expect(bytes).toBeLessThan(3.6 * 1024 * 1024);
   });
 
   test('validation blocks empty progression and back keeps values', async ({
@@ -156,7 +216,8 @@ test.describe('Phase 4 — Estimate request', () => {
   });
 
   test('failure and retry keeps user on form', async ({ page }) => {
-    await page.goto('/en/estimate-request?simulateFailure=1');
+    await refuse(page);
+    await page.goto('/en/estimate-request');
     await fillCustomer(page);
     await fillVessel(page);
     await page.locator('#service-gelcoat-repair').check();

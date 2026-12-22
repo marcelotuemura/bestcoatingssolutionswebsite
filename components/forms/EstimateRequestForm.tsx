@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
 import { ErrorSummary } from '@/components/forms/ErrorSummary';
+import { HoneypotField } from '@/components/forms/HoneypotField';
 import { FormField } from '@/components/forms/FormField';
 import { estimateUploadPolicy } from '@/config/estimate-upload';
 import {
@@ -34,7 +35,8 @@ import {
   flattenFieldErrors,
   focusFormErrorSummary,
 } from '@/lib/forms/form-errors';
-import { estimateSubmissionAdapter } from '@/lib/submissions/estimate-submission-adapter';
+import { shrinkPhotos } from '@/lib/submissions/shrink-photos';
+import { submitForm } from '@/lib/submissions/submit-form';
 import type { Dictionary } from '@/i18n/get-dictionary';
 import type { Locale } from '@/i18n/config';
 import { localePath } from '@/i18n/path';
@@ -61,6 +63,7 @@ export function EstimateRequestForm({
   const [files, setFiles] = useState<File[]>([]);
   const [fileError, setFileError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const honeypot = useRef<HTMLInputElement>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const fullSchema = useMemo(
@@ -250,25 +253,30 @@ export function EstimateRequestForm({
 
     setSubmitting(true);
     setSubmitError(null);
-    const simulateFailure =
-      typeof window !== 'undefined' &&
-      new URLSearchParams(window.location.search).get('simulateFailure') ===
-        '1';
+    const shrunk = files.length
+      ? await shrinkPhotos(files)
+      : ({ ok: true, photos: [] } as const);
+    if (!shrunk.ok) {
+      setSubmitting(false);
+      setSubmitError(
+        copy.submitErrors.photoUnreadable.replace('{name}', shrunk.fileName),
+      );
+      focusFormErrorSummary();
+      return;
+    }
 
-    const result = await estimateSubmissionAdapter.submit({
+    const result = await submitForm({
+      kind: 'estimate',
+      locale,
       payload: { ...values },
-      attachments: files.map((file) => ({
-        name: file.name,
-        size: file.size,
-        type: file.type,
-      })),
-      simulateFailure,
+      honeypot: honeypot.current?.value ?? '',
+      photos: shrunk.photos,
     });
 
     setSubmitting(false);
 
     if (!result.ok) {
-      setSubmitError(copy.common.demoFailure);
+      setSubmitError(copy.submitErrors[result.code]);
       focusFormErrorSummary();
       return;
     }
@@ -295,9 +303,7 @@ export function EstimateRequestForm({
       className="space-y-6"
       data-testid="estimate-form"
     >
-      <p className="text-silver-500 border-navy-700 rounded-xl border border-dashed px-4 py-3 text-sm">
-        {copy.common.demoBanner}
-      </p>
+      <HoneypotField ref={honeypot} />
       <p
         className="text-silver-300 text-sm"
         role="status"

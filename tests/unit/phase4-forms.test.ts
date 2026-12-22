@@ -8,11 +8,8 @@ import {
   createFullEstimateSchema,
   validateEstimateFiles,
 } from '@/lib/forms/estimate-schema';
-import {
-  mockContactAdapter,
-  mockEstimateAdapter,
-} from '@/lib/submissions/mock-adapters';
 import { getDictionarySync } from '@/i18n/get-dictionary';
+import { estimateUploadPolicy } from '@/config/estimate-upload';
 import { estimateServiceOptions } from '@/config/form-options';
 
 const messages = getDictionarySync('en').conversion.validation;
@@ -156,9 +153,13 @@ describe('estimate schemas', () => {
       }),
     ).toBeNull();
 
-    const big = new File([new Uint8Array(6 * 1024 * 1024)], 'big.jpg', {
-      type: 'image/jpeg',
-    });
+    const big = new File(
+      [new Uint8Array(estimateUploadPolicy.maxFileSizeBytes + 1)],
+      'big.jpg',
+      {
+        type: 'image/jpeg',
+      },
+    );
     expect(
       validateEstimateFiles([big], {
         maxFiles: messages.maxFiles,
@@ -188,26 +189,6 @@ describe('estimate schemas', () => {
         type: messages.fileType,
       }),
     ).toBe(messages.maxFiles);
-  });
-});
-
-describe('submission adapters', () => {
-  it('simulates success and failure without persistence', async () => {
-    const ok = await mockContactAdapter.submit({
-      payload: { name: 'Alex' },
-      simulateFailure: false,
-    });
-    expect(ok.ok).toBe(true);
-    expect(ok.status).toBe('prepared');
-    expect(ok.messageKey).toBe('demoSuccess');
-
-    const fail = await mockEstimateAdapter.submit({
-      payload: {},
-      attachments: [],
-      simulateFailure: true,
-    });
-    expect(fail.ok).toBe(false);
-    expect(fail.errorCode).toBe('simulated');
   });
 });
 

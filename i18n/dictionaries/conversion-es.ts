@@ -9,15 +9,26 @@ export const conversionEs: DictionaryShape<ConversionCopy> = {
     next: 'Continuar',
     back: 'Atrás',
     submit: 'Enviar solicitud',
-    submitting: 'Preparando solicitud…',
+    submitting: 'Enviando…',
     errorSummary: 'Corrija lo siguiente:',
-    demoBanner:
-      'Modo demostración: las solicitudes se preparan localmente hasta configurar la entrega en producción.',
-    demoSuccess:
-      'Su solicitud se preparó correctamente. La entrega directa se habilitará antes del lanzamiento.',
-    demoFailure:
-      'No pudimos preparar su solicitud. Su información sigue aquí — intente de nuevo.',
     retry: 'Reintentar',
+  },
+  /** Shown when a form was NOT delivered. Keys match FormErrorCode. */
+  submitErrors: {
+    invalid:
+      'No pudimos leer algunos datos. Revise el formulario e intente de nuevo.',
+    photos:
+      'Su solicitud no se envió por las fotos. Quite una o más e intente de nuevo, o llame al 305-747-8352.',
+    photoUnreadable:
+      'No pudimos preparar la foto “{name}”. Quítela o elija una versión JPG e intente de nuevo.',
+    blocked:
+      'Su mensaje no se envió. Recargue la página e intente de nuevo, o llame al 305-747-8352.',
+    rate_limited:
+      'Demasiados intentos. Espere 10 minutos o llame al 305-747-8352.',
+    not_configured:
+      'Su mensaje no se envió por un problema de nuestro lado. Llame al 305-747-8352.',
+    send_failed:
+      'Su mensaje no se envió. Su información sigue aquí: intente de nuevo o llame al 305-747-8352.',
   },
   validation: {
     required: 'Este campo es obligatorio.',
@@ -168,7 +179,7 @@ export const conversionEs: DictionaryShape<ConversionCopy> = {
     urgencyHint:
       'Las preferencias de tiempo ayudan a planificar. No prometemos tiempos de respuesta de emergencia en este sitio.',
     photosHint:
-      'Seleccione hasta {max} fotos (JPEG, PNG, WebP, HEIC). Máx. {size} MB cada una. En esta demostración las fotos no se suben ni se almacenan.',
+      'Agregue hasta {max} fotos (JPG, PNG, WebP o HEIC), de {size} MB cada una como máximo. Las reducimos antes de enviarlas.',
     photosSelected: '{count} foto(s) seleccionada(s)',
     photosRemove: 'Eliminar {name}',
     reviewTitle: 'Revise su solicitud',
@@ -213,18 +224,17 @@ export const conversionEs: DictionaryShape<ConversionCopy> = {
     metaTitle: 'Gracias | Best Coatings Solutions',
     metaDescription:
       'Gracias por contactar a Best Coatings Solutions. Revise los siguientes pasos para solicitudes marinas.',
-    contactTitle: 'Mensaje preparado',
-    estimateTitle: 'Solicitud de estimado preparada',
+    contactTitle: 'Mensaje enviado',
+    estimateTitle: 'Solicitud de estimado enviada',
     fallbackTitle: 'Gracias',
-    contactBody:
-      'Su mensaje de contacto se preparó en modo demostración. La entrega directa se habilitará antes del lanzamiento.',
+    contactBody: 'Gracias. Su mensaje va en camino a nuestro equipo.',
     estimateBody:
-      'Su solicitud de estimado marino se preparó en modo demostración. La entrega directa se habilitará antes del lanzamiento.',
+      'Gracias. Su solicitud de estimado marino va en camino a nuestro equipo.',
     fallbackBody:
-      'Si acaba de enviar un formulario, su solicitud se preparó para entrega futura. Para ayuda ahora, llame a Best Coatings Solutions o vuelva a Contacto.',
+      'Gracias por su interés en Best Coatings Solutions. Llámenos si necesita ayuda ahora.',
     nextTitle: 'Qué sigue',
     nextSteps: [
-      'Cuando la entrega en producción esté activa, BCS revisará las solicitudes entrantes.',
+      'Leemos su solicitud.',
       'El seguimiento usa su método de contacto preferido cuando esté disponible.',
       'Una inspección se discute solo cuando corresponde — el formulario solo no confirma nada.',
     ],
@@ -249,7 +259,7 @@ export const conversionEs: DictionaryShape<ConversionCopy> = {
       },
       {
         title: 'Fotos e información de la embarcación',
-        body: 'La selección de fotos en el estimado es solo del lado del cliente en esta demostración. Aún no hay almacenamiento en la nube.',
+        body: 'Las fotos que agrega a una solicitud se reducen en su navegador y nos llegan por correo con la solicitud. Este sitio no guarda una copia.',
       },
       {
         title: 'Uso previsto',
@@ -261,11 +271,11 @@ export const conversionEs: DictionaryShape<ConversionCopy> = {
       },
       {
         title: 'Servicios de terceros',
-        body: 'Futuros proveedores de correo, hosting, analítica o CRM pueden procesar datos. No están activados para entrega de formularios en esta fase.',
+        body: 'Nuestro proveedor de hosting (Vercel) y de envío de correo (Resend) procesan los mensajes de los formularios para que nos lleguen.',
       },
       {
         title: 'Limitaciones de seguridad',
-        body: 'Ningún sitio garantiza seguridad absoluta. La producción añadirá validación en servidor, límites de tasa y manejo seguro.',
+        body: 'Ningún sitio garantiza seguridad absoluta. Los formularios se envían por una conexión cifrada y se revisan contra spam.',
       },
       {
         title: 'Sus opciones',
