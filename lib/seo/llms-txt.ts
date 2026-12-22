@@ -1,3 +1,4 @@
+import { businessHours } from '@/config/business-hours';
 import { estimatePolicy } from '@/config/estimate-policy';
 import { routes } from '@/config/routes';
 import {
@@ -21,6 +22,15 @@ export function buildLlmsTxt(): string {
   const link = (title: string, path: string, note: string) =>
     `- [${title}](${siteConfig.url}/en${path}): ${note}`;
 
+  const hours = businessHours.days
+    .map((day) => {
+      const label = conversion.contact[day.daysKey];
+      return day.open && day.close
+        ? `${label} ${day.open}–${day.close}`
+        : `${label} closed`;
+    })
+    .join('; ');
+
   return [
     `# ${siteConfig.name}`,
     '',
@@ -29,6 +39,7 @@ export function buildLlmsTxt(): string {
     `- Legal name: ${siteConfig.legalName}`,
     `- Phone: ${siteConfig.contact.phone}`,
     `- Email: ${siteConfig.contact.email}`,
+    `- Hours (${businessHours.timezoneLabel}): ${hours}`,
     `- Languages spoken: ${siteConfig.spokenLanguages.join(', ')}`,
     `- Estimates: ${estimatePolicy.publicNotice}`,
     ...getApprovedServiceAreaLocations().map((l) => `- ${l.summaryEn}`),

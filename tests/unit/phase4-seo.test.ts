@@ -74,6 +74,20 @@ describe('Phase 4 SEO', () => {
     expect(json).not.toMatch(/aggregateRating|"review"|ratingValue/i);
   });
 
+  it('publishes the owner-confirmed hours: Monday to Friday, 8 to 4', () => {
+    expect(localBusinessJsonLd().openingHoursSpecification).toEqual([
+      {
+        '@type': 'OpeningHoursSpecification',
+        dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
+        opens: '08:00',
+        closes: '16:00',
+      },
+    ]);
+    expect(buildLlmsTxt()).toContain(
+      'Monday – Friday 08:00–16:00; Saturday closed; Sunday closed',
+    );
+  });
+
   it('links each Service to the business and its photo', () => {
     const ld = serviceJsonLd({
       name: 'Gelcoat repair',

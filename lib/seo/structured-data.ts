@@ -1,3 +1,4 @@
+import { businessHours } from '@/config/business-hours';
 import { spokenLanguages } from '@/config/languages';
 import { siteConfig } from '@/config/site';
 import { listMarineServiceSummaries } from '@/content/marine-services';
@@ -13,7 +14,7 @@ export const WEBSITE_ID = `${siteConfig.url}/#website`;
  * subtype) describe a service-area business; `HomeAndConstructionBusiness`
  * is meant for home builders and trades, so it is not used for boat work.
  * No street address (not published), no reviews or ratings (none approved),
- * no opening hours or prices (not confirmed by the owner).
+ * no prices. Closed days are left out of the opening hours.
  */
 export function localBusinessJsonLd(
   locale: Locale = 'en',
@@ -42,6 +43,14 @@ export function localBusinessJsonLd(
       addressRegion: 'FL',
       addressCountry: 'US',
     },
+    openingHoursSpecification: businessHours.days
+      .filter((day) => day.open && day.close)
+      .map((day) => ({
+        '@type': 'OpeningHoursSpecification',
+        dayOfWeek: day.schemaDays,
+        opens: day.open,
+        closes: day.close,
+      })),
     hasOfferCatalog: {
       '@type': 'OfferCatalog',
       name: getDictionarySync(locale).nav.services,
