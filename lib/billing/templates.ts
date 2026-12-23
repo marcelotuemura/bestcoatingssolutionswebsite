@@ -52,6 +52,8 @@ export type RenderedEmail = { subject: string; html: string; text: string };
 export function estimateEmail(input: {
   settings: BillingSettings;
   estimate: Estimate;
+  /** Already invoiced: no deposit to pay here any more. */
+  invoiced?: boolean;
   customer: Customer;
   craft: Craft | null;
   viewUrl: string;
@@ -61,16 +63,22 @@ export function estimateEmail(input: {
   const name = customer.display_name.split(' ')[0] || customer.display_name;
   const what = e.title || 'the work we discussed';
   const boat = craftLine(craft);
+  const accepted = e.status === 'accepted';
+  const depositDue = !input.invoiced && e.deposit_amount - e.deposit_paid > 0;
   const deposit =
-    e.deposit_amount > 0
-      ? `<p>A deposit of <strong>${formatUsd(e.deposit_amount)}</strong> books the work. Paying the deposit online also accepts the estimate.</p>`
-      : '';
+    (accepted
+      ? '<p>This estimate is already accepted. This copy is for your records.</p>'
+      : '') +
+    (depositDue
+      ? `<p>A deposit of <strong>${formatUsd(e.deposit_amount)}</strong> books the work.${accepted ? '' : ' Paying the deposit online also accepts the estimate.'}</p>`
+      : '');
+  const reviewLabel = accepted ? 'View estimate' : 'Review and accept estimate';
   const buttons =
-    button(input.viewUrl, 'Review and accept estimate', !input.payDepositUrl) +
+    button(input.viewUrl, reviewLabel, !input.payDepositUrl) +
     (input.payDepositUrl
       ? button(
           input.payDepositUrl,
-          `Pay ${formatUsd(e.deposit_amount)} deposit now`,
+          `Pay ${formatUsd(e.deposit_amount - e.deposit_paid)} deposit now`,
           true,
         )
       : '');
@@ -92,11 +100,14 @@ ${deposit}
     '',
     `Estimate ${e.number} for ${what}${boat ? ` on ${boat}` : ''}.`,
     `Total: ${formatUsd(e.total)}${e.surcharge_percent > 0 ? ` (includes ${e.surcharge_percent}% surcharge, ${formatUsd(e.surcharge_amount)})` : ''} · Valid until ${e.valid_until}`,
-    e.deposit_amount > 0
-      ? `Deposit to book the work: ${formatUsd(e.deposit_amount)} (paying it also accepts the estimate).`
+    accepted
+      ? 'This estimate is already accepted. This copy is for your records.'
+      : '',
+    depositDue
+      ? `Deposit to book the work: ${formatUsd(e.deposit_amount)}${accepted ? '' : ' (paying it also accepts the estimate)'}.`
       : '',
     '',
-    `Review and accept: ${input.viewUrl}`,
+    `${accepted ? 'View' : 'Review and accept'}: ${input.viewUrl}`,
     input.payDepositUrl ? `Pay deposit now: ${input.payDepositUrl}` : '',
     '',
     `${settings.company_name} · ${settings.company_phone}`,

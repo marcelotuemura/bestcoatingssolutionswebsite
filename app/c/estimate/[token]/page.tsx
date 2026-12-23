@@ -7,7 +7,10 @@ import {
   withBillingService,
 } from '@/lib/billing/db';
 import { formatUsd } from '@/lib/billing/money';
-import { getEstimateBundleByToken } from '@/lib/billing/repo';
+import {
+  getEstimateBundleByToken,
+  isEstimateInvoiced,
+} from '@/lib/billing/repo';
 import { acceptEstimatePublic, estimatePayPath } from '@/lib/billing/service';
 import { todayLocal } from '@/lib/billing/dates';
 
@@ -41,14 +44,19 @@ export default async function CustomerEstimatePage({
   const { token } = await params;
   const sp = await searchParams;
   if (!isBillingDatabaseConfigured()) notFound();
-  const bundle = await withBillingService((c) =>
-    getEstimateBundleByToken(c, token),
-  );
-  if (!bundle) notFound();
+  const found = await withBillingService(async (c) => {
+    const bundle = await getEstimateBundleByToken(c, token);
+    return bundle
+      ? { bundle, invoiced: await isEstimateInvoiced(c, bundle.doc.id) }
+      : null;
+  });
+  if (!found) notFound();
+  const { bundle, invoiced } = found;
   const e = bundle.doc;
   const s = bundle.settings;
   const depositDue = Math.max(0, e.deposit_amount - e.deposit_paid);
   const canPay =
+    !invoiced &&
     depositDue >= 0.5 &&
     (e.status === 'sent' || e.status === 'accepted') &&
     resolveStripeMode() !== 'off';

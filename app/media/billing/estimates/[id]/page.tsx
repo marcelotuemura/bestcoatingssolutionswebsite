@@ -23,6 +23,7 @@ import {
   PaymentsPanel,
   RecordPaymentPanel,
 } from '@/components/billing/DocPanels';
+import { CopyMenu } from '@/components/billing/CopyDocument';
 import { DocumentEditor } from '@/components/billing/DocumentEditor';
 import { PaperView } from '@/components/billing/PaperView';
 import { MarginPanel } from '@/components/billing/MarginPanel';
@@ -105,6 +106,7 @@ export default async function EstimatePage({
           >
             PDF
           </a>
+          <CopyMenu type="estimate" id={e.id} />
           {e.status === 'draft' && access.canEdit ? (
             <Link
               href={
@@ -129,28 +131,88 @@ export default async function EstimatePage({
             e.status !== 'void' &&
             e.status !== 'declined' &&
             e.total > 0 ? (
-            <form action={convertEstimateToInvoiceAction}>
-              <input type="hidden" name="id" value={e.id} />
-              <button
-                type="submit"
+            e.status === 'accepted' ? (
+              <form action={convertEstimateToInvoiceAction}>
+                <input type="hidden" name="id" value={e.id} />
+                <button
+                  type="submit"
+                  className={btn}
+                  data-testid="convert-to-invoice"
+                >
+                  Convert to invoice
+                </button>
+              </form>
+            ) : (
+              <Link
+                href={`/media/billing/estimates/${e.id}?view=paper&convert=1`}
                 className={btn}
                 data-testid="convert-to-invoice"
               >
                 Convert to invoice
-              </button>
-            </form>
+              </Link>
+            )
           ) : null}
-          {access.canEdit && (e.status === 'draft' || e.status === 'sent') ? (
+          {access.canEdit &&
+          ['draft', 'sent', 'accepted'].includes(e.status) ? (
             <form action={sendEstimateAction}>
               <input type="hidden" name="id" value={e.id} />
               <button type="submit" className={btn} data-testid="send-estimate">
-                {e.status === 'draft' ? 'Send to customer' : 'Send again'}
+                {e.sent_at
+                  ? 'Send again'
+                  : e.status === 'accepted'
+                    ? 'Email a copy to customer'
+                    : 'Send to customer'}
               </button>
             </form>
           ) : null}
         </>
       }
     >
+      {sp.convert &&
+      !invoice &&
+      access.canEdit &&
+      (e.status === 'draft' || e.status === 'sent') ? (
+        <form
+          action={convertEstimateToInvoiceAction}
+          className="mb-5 max-w-xl space-y-3 border-l-4 border-[#c48a1c] bg-white p-4"
+          data-testid="convert-confirm"
+        >
+          <input type="hidden" name="id" value={e.id} />
+          <p className="text-sm">
+            <strong>Did the customer agree to this estimate?</strong> They have
+            not accepted it online
+            {e.sent_at ? '' : ', and it was never emailed to them'}. Creating
+            the invoice marks {e.number} as accepted.
+          </p>
+          <div>
+            <label className={label} htmlFor="accepted_name">
+              Who agreed
+            </label>
+            <input
+              id="accepted_name"
+              name="accepted_name"
+              required
+              defaultValue={bundle.customer.display_name}
+              className={input}
+            />
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              className={btn}
+              data-testid="convert-confirmed"
+            >
+              Yes, they agreed. Create invoice
+            </button>
+            <Link
+              href={`/media/billing/estimates/${e.id}`}
+              className={btnQuiet}
+            >
+              Not yet
+            </Link>
+          </div>
+        </form>
+      ) : null}
       {e.work_order_id ? (
         <p className="mb-4 text-sm">
           Work order:{' '}
@@ -171,6 +233,7 @@ export default async function EstimatePage({
           key={bundle.items[0]?.id ?? 'empty'}
           kind="estimate"
           costs={costs}
+          defaultMarkup={bundle.settings.default_markup_percent}
           taxOnSurcharge={bundle.settings.tax_on_surcharge}
           customers={customers}
           crafts={crafts}
@@ -198,8 +261,9 @@ export default async function EstimatePage({
             {e.status !== 'draft' ? (
               <Panel title="Customer link">
                 <p className="mb-2 text-xs text-[#5b6675]">
-                  The customer can review, accept and pay the deposit here. It
-                  was in the email.
+                  {e.sent_at
+                    ? 'The customer can open the estimate here. The link was in the email.'
+                    : 'Not emailed yet. The customer can open the estimate here.'}
                 </p>
                 <input
                   readOnly
@@ -218,7 +282,7 @@ export default async function EstimatePage({
                 </p>
               </Panel>
             ) : null}
-            {access.canEdit && e.status === 'sent' ? (
+            {access.canEdit && e.status === 'sent' && !sp.convert ? (
               <Panel title="Accepted by phone or in person?">
                 <form action={acceptEstimateStaffAction} className="space-y-2">
                   <input type="hidden" name="id" value={e.id} />

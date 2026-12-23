@@ -50,7 +50,26 @@ export function lineTotal(line: Pick<DraftLine, 'quantity' | 'unitPrice'>) {
 
 /** Sell price of a supply: cost × (1 + markup), to the cent. */
 export function sellPrice(unitCost: number, markupPercent: number): number {
-  return roundCents(roundCents(unitCost) * (1 + markupPercent / 100));
+  return supplyPrice(unitCost, markupPercent);
+}
+
+/**
+ * Price of a supply line. With unitsPerBox, the price of one unit out of the
+ * box. Mirrors billing_supply_price in the database: divide once, then round.
+ */
+export function supplyPrice(
+  unitCost: number,
+  markupPercent: number,
+  unitsPerBox = 1,
+): number {
+  const numerator = toCents(unitCost) * Math.round((100 + markupPercent) * 100);
+  return roundCents(numerator / (1_000_000 * unitsPerBox));
+}
+
+/** Plain number as typed ("1200.50"); null for blank, "1,200", "$95", "abc". */
+export function plainNumber(raw: string): number | null {
+  const v = raw.trim();
+  return /^(\d+\.?\d*|\.\d+)$/.test(v) ? Number(v) : null;
 }
 
 /**

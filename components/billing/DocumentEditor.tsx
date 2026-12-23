@@ -1,8 +1,10 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useMemo, useState, useTransition } from 'react';
+import { useMemo, useState, useTransition, type FormEvent } from 'react';
 import {
+  createSupplyInlineAction,
+  listSuppliersAction,
   saveEstimateAction,
   saveInvoiceAction,
   searchSuppliesAction,
@@ -16,11 +18,16 @@ import {
   computeTotals,
   formatUsd,
   lineTotal,
-  sellPrice,
+  plainNumber,
   roundCents,
+  supplyPrice,
 } from '@/lib/billing/money';
 import type { Craft, Customer, LineItem } from '@/lib/billing/types';
 import { CustomerPicker } from '@/components/billing/CustomerPicker';
+import {
+  SupplyFields,
+  type SupplierOption,
+} from '@/components/billing/SupplyFields';
 
 const inputCls =
   'w-full border border-[#cbd3dc] bg-white px-2 py-1.5 text-sm text-[#0a1a2f] focus:border-[#0066cc] focus:outline-none';
@@ -40,14 +47,28 @@ type Row = {
   /** Copied supply cost and markup. */
   unit_cost?: number;
   markup?: string;
+  /** Units in the box, as typed; blank when not a box or not known yet. */
+  units_per_box?: string;
+  /** Charge per unit out of the box instead of by the box. */
+  per_unit?: boolean;
+  /** Line of the older document this one was copied from. */
+  copied_from?: string;
 };
 
-export type LineCost = { unit_cost: number; markup_percent: number };
+export type LineCost = {
+  unit_cost: number;
+  markup_percent: number;
+  units_per_box?: number | null;
+  per_unit?: boolean;
+};
 
-/** Plain number as typed ("1200.50"); null for blank, "1,200", "$95", "abc". */
-function plainNumber(raw: string): number | null {
-  const v = raw.trim();
-  return /^(\d+\.?\d*|\.\d+)$/.test(v) ? Number(v) : null;
+/** Boxed supply: the line can be charged by the box or per unit. */
+function isBoxed(r: Row): boolean {
+  return Boolean(
+    r.supply_id &&
+    r.unit_cost != null &&
+    (r.per_unit || r.units_per_box || r.unit.trim().toLowerCase() === 'box'),
+  );
 }
 
 let rowSeq = 0;
@@ -66,6 +87,8 @@ function newRow(partial: Partial<Row> = {}): Row {
 }
 
 export type EditorInitial = {
+  /** Filled in from an older document: every line is saved as a new one. */
+  copied?: boolean;
   id?: string;
   customer_id?: string;
   craft_id?: string | null;
@@ -89,6 +112,7 @@ export function DocumentEditor({
   customers,
   crafts,
   costs = {},
+  defaultMarkup = 30,
   taxOnSurcharge = true,
 }: {
   readonly kind: 'estimate' | 'invoice';
@@ -97,6 +121,8 @@ export function DocumentEditor({
   readonly crafts: Craft[];
   /** Copied supply costs by line id. */
   readonly costs?: Record<string, LineCost>;
+  /** Markup used when a new supply has none of its own. */
+  readonly defaultMarkup?: number;
   readonly taxOnSurcharge?: boolean;
 }) {
   const router = useRouter();
@@ -122,6 +148,10 @@ export function DocumentEditor({
   const [supplyResults, setSupplyResults] = useState<SupplyOption[] | null>(
     null,
   );
+  // "New supply" form inside the picker; null while closed.
+  const [newSupply, setNewSupply] = useState<SupplierOption[] | null>(null);
+  const [supplyError, setSupplyError] = useState<string | null>(null);
+  const [savingSupply, setSavingSupply] = useState(false);
   const [surchargePct, setSurchargePct] = useState(
     String(initial.surcharge_percent),
   );
@@ -141,12 +171,19 @@ export function DocumentEditor({
     initial.items?.length
       ? initial.items.map((i) =>
           newRow({
-            id: i.id,
+            id: initial.copied ? undefined : i.id,
+            copied_from: initial.copied ? i.id : undefined,
             kind: i.kind,
             description: i.description,
             details: i.details,
             quantity: String(i.quantity),
-            unit: i.unit,
+            // The box unit; a per-unit line shows "ea" instead.
+            unit: costs[i.id]?.per_unit ? 'box' : i.unit,
+            units_per_box:
+              costs[i.id]?.units_per_box != null
+                ? String(costs[i.id]!.units_per_box)
+                : undefined,
+            per_unit: costs[i.id]?.per_unit ?? false,
             unit_price: String(i.unit_price),
             supply_id: i.supply_id ?? undefined,
             unit_cost: costs[i.id]?.unit_cost,
@@ -191,7 +228,11 @@ export function DocumentEditor({
   function rowPrice(r: Row): number {
     if (r.supply_id && r.unit_cost != null) {
       // Markup is stored with two decimals; price from the same value.
-      return sellPrice(r.unit_cost, roundCents(Number(r.markup) || 0));
+      return supplyPrice(
+        r.unit_cost,
+        roundCents(Number(r.markup) || 0),
+        r.per_unit ? Number(r.units_per_box) || 1 : 1,
+      );
     }
     return Number(r.unit_price) || 0;
   }
@@ -222,14 +263,39 @@ export function DocumentEditor({
         supply_id: o.id,
         description: o.description,
         quantity: '1',
-        unit: o.unit,
+        unit: cost?.unit ?? o.unit,
+        units_per_box:
+          cost?.units_per_box != null ? String(cost.units_per_box) : undefined,
         unit_price: String(o.sell_price),
         unit_cost: cost?.unit_cost,
         markup: cost ? String(cost.markup_percent) : undefined,
       }),
     ]);
+    closeSupplies();
+  }
+
+  function closeSupplies() {
     setSupplyResults(null);
     setSupplyQuery('');
+    setNewSupply(null);
+    setSupplyError(null);
+  }
+
+  async function saveNewSupply(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (savingSupply) return;
+    const form = new FormData(e.currentTarget);
+    setSavingSupply(true);
+    setSupplyError(null);
+    try {
+      const res = await createSupplyInlineAction(form);
+      if (res.ok) await addSupply(res.supply);
+      else setSupplyError(res.error);
+    } catch {
+      setSupplyError('The supply was not saved. Check your connection.');
+    } finally {
+      setSavingSupply(false);
+    }
   }
 
   function update(key: string, patch: Partial<Row>) {
@@ -262,6 +328,15 @@ export function DocumentEditor({
       if (r.supply_id) {
         if (r.markup?.trim() && plainNumber(r.markup) === null) {
           return `Line ${idx + 1}: markup ${hint}`;
+        }
+        if (r.per_unit) {
+          const units = r.units_per_box?.trim() ?? '';
+          if (!/^[1-9]\d{0,5}$/.test(units) || Number(units) > 100_000) {
+            return `Line ${idx + 1}: enter how many units are in the box, like 50.`;
+          }
+          if (r.unit_cost && rowPrice(r) === 0) {
+            return `Line ${idx + 1}: the price per unit rounds to $0.00. Charge by the box instead.`;
+          }
         }
       } else if (plainNumber(r.unit_price) === null) {
         return `Line ${idx + 1}: price ${hint}`;
@@ -298,12 +373,16 @@ export function DocumentEditor({
         description: r.description.trim(),
         details: r.details,
         quantity: r.quantity,
-        unit: r.unit,
+        copied_from: r.copied_from,
+        unit: r.per_unit ? 'ea' : r.unit,
         unit_price: String(rowPrice(r)),
         supply_id: r.supply_id,
         // A cleared field means 0, as the totals on screen show.
         markup_percent:
           r.supply_id && r.unit_cost != null ? r.markup || '0' : undefined,
+        units_per_box:
+          r.unit_cost != null && r.per_unit ? r.units_per_box : undefined,
+        per_unit: r.unit_cost != null ? Boolean(r.per_unit) : undefined,
       }));
     const payload: DocumentDraftInput = {
       id: initial.id,
@@ -371,7 +450,7 @@ export function DocumentEditor({
               if (picked.crafts.length === 1) setCraftId(picked.crafts[0]!.id);
               // Reuse this customer's last surcharge on a new document. Tax is
               // never copied: it always starts at the default.
-              if (picked.last && !initial.id) {
+              if (picked.last && !initial.id && !initial.copied) {
                 setSurchargePct(String(picked.last.surcharge_percent));
                 setReuseNote(
                   `Surcharge ${picked.last.surcharge_percent}% taken from this customer's last document.`,
@@ -518,12 +597,29 @@ export function DocumentEditor({
                   </td>
                   <td className="px-2 py-2">
                     {r.supply_id ? (
-                      <span
-                        className="inline-block pt-1.5 text-sm"
-                        data-testid="supply-tag"
-                      >
-                        Supply
-                      </span>
+                      <>
+                        <span
+                          className="inline-block pt-1.5 text-sm"
+                          data-testid="supply-tag"
+                        >
+                          Supply
+                        </span>
+                        {isBoxed(r) ? (
+                          <select
+                            aria-label={`Line ${idx + 1} charge by`}
+                            className={`${inputCls} mt-1 text-xs`}
+                            value={r.per_unit ? 'unit' : 'box'}
+                            onChange={(e) =>
+                              update(r.key, {
+                                per_unit: e.target.value === 'unit',
+                              })
+                            }
+                          >
+                            <option value="box">By box</option>
+                            <option value="unit">Per unit</option>
+                          </select>
+                        ) : null}
+                      </>
                     ) : (
                       <select
                         aria-label={`Line ${idx + 1} type`}
@@ -567,7 +663,7 @@ export function DocumentEditor({
                     <input
                       aria-label={`Line ${idx + 1} unit`}
                       className={`${inputCls} read-only:bg-[#f4f6f8]`}
-                      value={isLabor ? 'hr' : r.unit}
+                      value={isLabor ? 'hr' : r.per_unit ? 'ea' : r.unit}
                       readOnly={isLabor || Boolean(r.supply_id)}
                       onChange={(e) => update(r.key, { unit: e.target.value })}
                     />
@@ -585,7 +681,7 @@ export function DocumentEditor({
                     />
                     {r.supply_id && r.unit_cost != null ? (
                       <div
-                        className="mt-1 flex items-center justify-end gap-1 text-xs text-[#5b6675]"
+                        className="mt-1 flex flex-wrap items-center justify-end gap-1 text-xs text-[#5b6675]"
                         data-testid="supply-cost"
                       >
                         cost {formatUsd(r.unit_cost)}{' '}
@@ -602,6 +698,21 @@ export function DocumentEditor({
                           />
                           %
                         </span>
+                        {r.per_unit ? (
+                          <span className="whitespace-nowrap">
+                            ÷{' '}
+                            <input
+                              aria-label={`Line ${idx + 1} units per box`}
+                              inputMode="numeric"
+                              className="w-12 border border-[#cbd3dc] px-1 text-right"
+                              value={r.units_per_box ?? ''}
+                              onChange={(e) =>
+                                update(r.key, { units_per_box: e.target.value })
+                              }
+                            />{' '}
+                            per box
+                          </span>
+                        ) : null}
                       </div>
                     ) : null}
                   </td>
@@ -714,19 +825,60 @@ export function DocumentEditor({
                       </span>
                       <span>
                         {formatUsd(o.sell_price)} / {o.unit}
+                        {o.units_per_box ? ` of ${o.units_per_box}` : null}
                       </span>
                     </button>
                   </li>
                 ))
               )}
             </ul>
-            <button
-              type="button"
-              className="mt-1 text-xs text-[#5b6675] underline"
-              onClick={() => setSupplyResults(null)}
-            >
-              Close
-            </button>
+            {newSupply ? (
+              <form
+                onSubmit={saveNewSupply}
+                className="mt-2 space-y-3 border-t border-[#e3e7ec] pt-3"
+                data-testid="new-supply"
+              >
+                <p className="text-sm font-semibold">New supply</p>
+                <SupplyFields
+                  suppliers={newSupply}
+                  defaultMarkup={defaultMarkup}
+                  allowNewSupplier
+                />
+                {supplyError ? (
+                  <p role="alert" className="text-sm text-[#a12a2a]">
+                    {supplyError}
+                  </p>
+                ) : null}
+                <button
+                  type="submit"
+                  disabled={savingSupply}
+                  className="border border-[#0a1a2f] bg-[#0a1a2f] px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50"
+                >
+                  {savingSupply ? 'Saving…' : `Save and add to ${kind}`}
+                </button>
+              </form>
+            ) : null}
+            <div className="mt-2 flex gap-4">
+              {newSupply ? null : (
+                <button
+                  type="button"
+                  className="text-sm font-medium text-[#0066cc] hover:underline"
+                  onClick={async () =>
+                    setNewSupply(await listSuppliersAction())
+                  }
+                  data-testid="open-new-supply"
+                >
+                  + New supply or supplier
+                </button>
+              )}
+              <button
+                type="button"
+                className="text-xs text-[#5b6675] underline"
+                onClick={closeSupplies}
+              >
+                Close
+              </button>
+            </div>
           </div>
         ) : null}
       </div>

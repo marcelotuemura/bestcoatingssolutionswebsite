@@ -17,6 +17,7 @@ import {
   getPayment,
   getPaymentLink,
   getSettings,
+  isEstimateInvoiced,
   getCustomer,
   customerSafeBundle,
 } from '@/lib/billing/repo';
@@ -81,12 +82,15 @@ export async function sendEstimate(
     if (!bundle) return { ok: false, error: 'Estimate not found.' };
     const base = billingBaseUrl();
     const { doc } = bundle;
+    const invoiced = await isEstimateInvoiced(client, id);
     const payable =
+      !invoiced &&
       doc.deposit_amount - doc.deposit_paid >= 0.5 &&
       resolveStripeMode() !== 'off';
     const mail = estimateEmail({
       settings: bundle.settings,
       estimate: doc,
+      invoiced,
       customer: bundle.customer,
       craft: bundle.craft,
       viewUrl: `${base}${estimatePublicPath(doc.public_token)}`,

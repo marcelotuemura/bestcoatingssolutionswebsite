@@ -20,6 +20,7 @@ import {
   PaymentsPanel,
   RecordPaymentPanel,
 } from '@/components/billing/DocPanels';
+import { CopyMenu } from '@/components/billing/CopyDocument';
 import { DocumentEditor } from '@/components/billing/DocumentEditor';
 import { PaperView } from '@/components/billing/PaperView';
 import { MarginPanel } from '@/components/billing/MarginPanel';
@@ -100,6 +101,7 @@ export default async function InvoicePage({
           >
             PDF
           </a>
+          <CopyMenu type="invoice" id={inv.id} />
           {inv.status === 'draft' && access.canEdit ? (
             <Link
               href={
@@ -168,6 +170,7 @@ export default async function InvoicePage({
           key={bundle.items[0]?.id ?? 'empty'}
           kind="invoice"
           costs={costs}
+          defaultMarkup={bundle.settings.default_markup_percent}
           taxOnSurcharge={bundle.settings.tax_on_surcharge}
           customers={customers}
           crafts={crafts}

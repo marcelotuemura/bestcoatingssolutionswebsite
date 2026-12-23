@@ -322,9 +322,9 @@ export async function getLineCosts(
   client: PoolClient,
   type: 'estimate' | 'invoice',
   id: string,
-): Promise<Record<string, { unit_cost: number; markup_percent: number }>> {
+): Promise<Record<string, SupplyLineCost>> {
   const res = await client.query(
-    `select c.line_id, c.unit_cost, c.markup_percent
+    `select c.line_id, c.unit_cost, c.markup_percent, c.units_per_box, c.per_unit
        from public.billing_line_costs c
        join public.billing_line_items li on li.id = c.line_id
       where li.document_type = $1 and li.document_id = $2`,
@@ -336,9 +336,30 @@ export async function getLineCosts(
       {
         unit_cost: Number(r.unit_cost),
         markup_percent: Number(r.markup_percent),
+        units_per_box: r.units_per_box as number | null,
+        per_unit: r.per_unit as boolean,
       },
     ]),
   );
+}
+
+type SupplyLineCost = {
+  unit_cost: number;
+  markup_percent: number;
+  units_per_box: number | null;
+  per_unit: boolean;
+};
+
+/** An invoiced estimate no longer takes a deposit; the invoice is paid. */
+export async function isEstimateInvoiced(
+  client: PoolClient,
+  estimateId: string,
+): Promise<boolean> {
+  const res = await client.query(
+    'select 1 from public.billing_invoices where estimate_id = $1 limit 1',
+    [estimateId],
+  );
+  return res.rows.length > 0;
 }
 
 export type Margin = {

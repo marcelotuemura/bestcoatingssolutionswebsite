@@ -550,6 +550,11 @@ test('billing: invoice staff sees own work only, asks for access, approver appro
   const estId = await fillOneLine(sp, 'estimate', '100');
   await sp.goto(`/media/billing/estimates/${estId}?view=paper`);
   await sp.getByTestId('convert-to-invoice').click();
+  // The customer never accepted, so the form asks who agreed.
+  await expect(sp.getByTestId('convert-confirm')).toContainText(
+    'never emailed',
+  );
+  await sp.getByTestId('convert-confirmed').click();
   await expect(sp).toHaveURL(/\/media\/billing\/invoices\/[0-9a-f-]{36}/);
   await expect(sp.getByTestId('flash-ok')).toContainText(
     'created from the estimate',
@@ -581,6 +586,7 @@ test('billing: supplies catalog, hourly labor, staff sets rates, customer sees n
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByTestId('flash-ok')).toContainText('Supplier added');
   await page.locator('#sku').fill(sku);
+  await page.getByLabel('Other unit').check();
   await page.locator('#unit').fill('kit');
   await page
     .locator('#supply-description')
@@ -807,4 +813,142 @@ test('billing: supplies catalog, hourly labor, staff sets rates, customer sees n
   await page.goto(`/media/billing/estimates/${estId}`);
   await expect(page.getByTestId('margin-amount')).toContainText('$3.00');
   await shot(page, 'supplies-5-owner-margin');
+});
+
+test('billing: new supply and supplier inside the form, box or per unit, copy, accepted estimate still sends', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  const stamp = Date.now();
+  const email = `box.${stamp}@example.test`;
+  await login(page);
+  const staff = await browser.newContext({ baseURL });
+  await staff.addCookies([
+    {
+      name: 'bcs_media_session',
+      value: await staffToken(`staff-box-${stamp}`),
+      domain: new URL(baseURL!).hostname,
+      path: '/media',
+    },
+  ]);
+  const sp = await staff.newPage();
+  await sp.goto('/media/billing/estimates/new');
+  await sp.getByTestId('customer-search').fill(`Box Customer ${stamp}`);
+  await sp.getByRole('button', { name: /New customer/ }).click();
+  await sp.locator('#new-email').fill(email);
+  await sp.getByRole('button', { name: 'Save customer' }).click();
+  const est = sp.getByTestId('estimate-editor');
+  await est.locator('#title').fill('Box job');
+
+  // Crew member adds a boxed supply and its supplier without leaving the form.
+  await est.getByTestId('add-supply').click();
+  await est.getByTestId('open-new-supply').click();
+  const form = est.getByTestId('new-supply');
+  await form.locator('#supply-description').fill(`Nitrile gloves ${stamp}`);
+  await form.locator('#supplier_id').selectOption('new');
+  await form.locator('#new_supplier').fill(`Glove Depot ${stamp}`);
+  await form.getByLabel('Box', { exact: true }).check();
+  await form.locator('#unit_cost').fill('80');
+  await form.locator('#units_per_box').fill('2.5');
+  await form.getByRole('button', { name: 'Save and add' }).click();
+  await expect(form.getByRole('alert')).toContainText('whole number');
+  await form.locator('#units_per_box').fill('50');
+  await expect(form.getByTestId('supply-preview')).toContainText(
+    '$104.00 per box, or $2.08 per unit',
+  );
+  await shot(sp, 'box-1-new-supply');
+  await form.getByRole('button', { name: 'Save and add' }).click();
+  await expect(est.locator('#title')).toHaveValue('Box job');
+  await expect(est.getByLabel('Line 1 price')).toHaveValue('104.00');
+  await est.getByLabel('Line 1 charge by').selectOption('unit');
+  await expect(est.getByLabel('Line 1 price')).toHaveValue('2.08');
+  await expect(est.getByLabel('Line 1 unit', { exact: true })).toHaveValue(
+    'ea',
+  );
+  await est.getByLabel('Line 1 quantity').fill('10');
+  await est.locator('#surcharge').fill('0');
+  await expect(est.getByTestId('editor-total')).toHaveText('$20.80');
+  await shot(sp, 'box-2-per-unit');
+  await est.getByRole('button', { name: 'Save draft' }).click();
+  await expect(sp).toHaveURL(/estimates\/[0-9a-f-]{36}/);
+  const estId = sp.url().split('/').pop()!.split('?')[0]!;
+  await expect(est.getByLabel('Line 1 charge by')).toHaveValue('unit');
+  await expect(est.getByLabel('Line 1 units per box')).toHaveValue('50');
+
+  // Not agreed yet: nothing changes. Agreed: invoice, and it can still be sent.
+  await sp.getByTestId('convert-to-invoice').click();
+  await sp.getByRole('link', { name: 'Not yet' }).click();
+  await expect(sp.getByTestId('status').first()).toHaveText('draft');
+  await sp.getByTestId('convert-to-invoice').click();
+  await shot(sp, 'box-3-confirm');
+  await sp.getByTestId('convert-confirmed').click();
+  await expect(sp).toHaveURL(/invoices\/[0-9a-f-]{36}/);
+  const invId = sp.url().split('/').pop()!.split('?')[0]!;
+  await sp.goto(`/media/billing/estimates/${estId}`);
+  await expect(sp.getByTestId('send-estimate')).toHaveText(
+    'Email a copy to customer',
+  );
+  await sp.getByTestId('send-estimate').click();
+  await expect(sp.getByTestId('flash-ok')).toBeVisible();
+  await expect(sp.getByTestId('status').first()).toHaveText('accepted');
+  const mail = await findMail(email, 'Estimate');
+  expect(mail.text).toContain('already accepted');
+  expect(mail.text).not.toContain('Pay deposit');
+  const customerUrl = linkAfter(mail.text, 'View: ');
+  await sp.goto(new URL(customerUrl).pathname);
+  await expect(sp.getByTestId('pay-deposit')).toHaveCount(0);
+  await expect(sp.locator('body')).not.toContainText('Glove Depot');
+
+  // Owner raises the cost; a copy of the old invoice uses today's cost.
+  await page.goto('/media/billing/supplies');
+  await page
+    .getByRole('row', { name: new RegExp(`Nitrile gloves ${stamp}`) })
+    .getByRole('link', { name: 'Edit' })
+    .click();
+  await page.locator('#unit_cost').fill('100');
+  await page.getByRole('button', { name: 'Save supply' }).click();
+  await expect(page.getByTestId('flash-ok')).toBeVisible();
+  await sp.goto('/media/billing/estimates/new');
+  await sp.locator('#from').selectOption(`invoice:${invId}`);
+  await sp.getByRole('button', { name: 'Fill in the form' }).click();
+  await expect(sp.getByTestId('copy-note')).toContainText(
+    "1 supply cost updated to today's",
+  );
+  await expect(est.locator('#title')).toHaveValue('Box job');
+  await expect(sp.getByTestId('customer-card-name')).toHaveText(
+    `Box Customer ${stamp}`,
+  );
+  await expect(est.getByLabel('Line 1 quantity')).toHaveValue('10');
+  await expect(est.getByLabel('Line 1 price')).toHaveValue('2.60');
+  await expect(est.locator('#tax')).toHaveValue('0');
+  await shot(sp, 'box-4-copy');
+  await est.getByLabel('Line 1 quantity').fill('5');
+  await est.getByRole('button', { name: 'Save draft' }).click();
+  await expect(sp).toHaveURL(/estimates\/[0-9a-f-]{36}/);
+  expect(sp.url()).not.toContain(estId);
+  await expect(est.getByTestId('editor-total')).toHaveText('$13.00');
+
+  // Copy menu on a saved document; someone else's document cannot be copied.
+  await sp.getByTestId('copy-menu').locator('summary').click();
+  await sp.getByRole('link', { name: 'New invoice' }).click();
+  await expect(
+    sp.getByTestId('invoice-editor').getByLabel('Line 1 quantity'),
+  ).toHaveValue('5');
+  const other = await browser.newContext({ baseURL });
+  await other.addCookies([
+    {
+      name: 'bcs_media_session',
+      value: await staffToken(`staff-other-${stamp}`),
+      domain: new URL(baseURL!).hostname,
+      path: '/media',
+    },
+  ]);
+  const op = await other.newPage();
+  await op.goto(`/media/billing/invoices/new?from=invoice:${invId}`);
+  await expect(op.getByTestId('invoice-editor')).toBeVisible();
+  await expect(op.locator('body')).not.toContainText('Box job');
+  await other.close();
+  await staff.close();
 });

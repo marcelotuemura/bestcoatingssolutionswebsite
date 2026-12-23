@@ -38,10 +38,11 @@ begin
   if n <> 0 then reset role; raise exception 'FAIL: staff reads the supplies catalog'; end if;
   select count(*) into n from public.billing_suppliers;
   if n <> 0 then reset role; raise exception 'FAIL: staff reads suppliers'; end if;
-  perform test_helpers.expect_denied(
-    $q$select public.billing_save_supply('{"description":"x","unit_cost":1}'::jsonb)$q$, 'staff saves supply');
-  perform test_helpers.expect_denied(
-    $q$select public.billing_save_supplier('{"name":"x"}'::jsonb)$q$, 'staff saves supplier');
+  -- Staff may add (tested below) but never change what is there.
+  perform test_helpers.expect_denied(format(
+    $q$select public.billing_save_supply('{"id":"%s","unit_cost":1}'::jsonb)$q$, kit.id), 'staff changes supply');
+  perform test_helpers.expect_denied(format(
+    $q$select public.billing_save_supplier('{"id":"%s","name":"x"}'::jsonb)$q$, sup.id), 'staff changes supplier');
   -- Global 30% markup: 10 → 13.00; item 50%: 4.99 → 7.49 (7.485 rounds up)
   select sell_price into num from public.billing_search_supplies('ceramic') where id = kit.id;
   if num <> 13.00 then reset role; raise exception 'FAIL: kit sell price %', num; end if;
@@ -198,7 +199,7 @@ begin
   -- Conversion keeps the rate and the copied costs.
   perform test_helpers.as_staff(admin1);
   set local role authenticated;
-  inv := public.billing_convert_estimate_to_invoice(est.id);
+  inv := public.billing_convert_estimate_to_invoice(est.id, 'Supply Test Owner');
   reset role;
   select count(*) into n from public.billing_line_costs c
     join public.billing_line_items li on li.id = c.line_id
@@ -271,6 +272,87 @@ begin
     raise exception 'FAIL: billing policy calls auth.uid() per row';
   end if;
   raise notice 'PASS: billing_advisor_hardening';
+
+  -- ── Boxes, per-unit charging, staff additions, copies, conversion ─────
+  perform test_helpers.as_staff(staff_a);
+  set local role authenticated;
+  sup := public.billing_save_supplier('{"name":"Staff Supplier"}'::jsonb);
+  if not exists (select 1 from public.billing_list_suppliers() l where l.id = sup.id) then
+    reset role; raise exception 'FAIL: new supplier not listed';
+  end if;
+  begin
+    perform public.billing_save_supply('{"description":"Gloves","unit":"box","unit_cost":80}'::jsonb);
+    raise exception 'FAIL: box saved without units';
+  exception when invalid_parameter_value then null; end;
+  kit := public.billing_save_supply(jsonb_build_object(
+    'sku', 'GLV-50', 'description', 'Nitrile gloves', 'supplier_id', sup.id,
+    'unit', 'box', 'units_per_box', 50, 'unit_cost', 80));
+  begin
+    perform public.billing_save_supply('{"sku":"glv-50","description":"Dup","unit_cost":1}'::jsonb);
+    raise exception 'FAIL: duplicate product code';
+  exception when invalid_parameter_value then null; end;
+  -- By the box: 2 × 104.00. Per unit: 80 / 50 × 1.3 = 2.08; 10 × 2.08.
+  est := public.billing_save_estimate(jsonb_build_object(
+    'customer_id', cust.id, 'surcharge_percent', 0, 'items', jsonb_build_array(
+      jsonb_build_object('supply_id', kit.id, 'quantity', 2),
+      jsonb_build_object('supply_id', kit.id, 'quantity', 10, 'per_unit', true))));
+  if est.total <> 228.80 then reset role; raise exception 'FAIL: box totals %', est.total; end if;
+  if (select string_agg(unit, ',' order by position) from public.billing_line_items
+       where document_type = 'estimate' and document_id = est.id) <> 'box,ea' then
+    reset role; raise exception 'FAIL: box units';
+  end if;
+  begin
+    perform public.billing_save_estimate(jsonb_build_object('customer_id', cust.id, 'items', jsonb_build_array(
+      jsonb_build_object('supply_id', tape.id, 'per_unit', true))));
+    raise exception 'FAIL: per unit without a box size';
+  exception when invalid_parameter_value then null; end;
+  -- A saved line keeps how it is charged.
+  select id into line_id from public.billing_line_items
+   where document_type = 'estimate' and document_id = est.id and position = 1;
+  -- Not accepted: conversion needs a name; nothing changes without one.
+  begin
+    perform public.billing_convert_estimate_to_invoice(est.id);
+    raise exception 'FAIL: unaccepted estimate converted';
+  exception when invalid_parameter_value then null; end;
+  if (select status from public.billing_estimates where id = est.id) <> 'draft' then
+    reset role; raise exception 'FAIL: refused conversion changed the estimate';
+  end if;
+  inv := public.billing_convert_estimate_to_invoice(est.id, 'Pat Owner');
+  est := public.billing_mark_estimate_sent(est.id);
+  if est.status <> 'accepted' or est.sent_at is null or est.accepted_name <> 'Pat Owner' then
+    reset role; raise exception 'FAIL: sending an accepted estimate % %', est.status, est.accepted_name;
+  end if;
+  reset role;
+  select count(*) into n from public.billing_line_costs c join public.billing_line_items li on li.id = c.line_id
+   where li.document_type = 'invoice' and li.document_id = inv.id and c.per_unit and c.units_per_box = 50;
+  if n <> 1 or inv.total <> 228.80 then raise exception 'FAIL: per-unit line not carried to the invoice'; end if;
+  perform test_helpers.as_staff(owner1);
+  set local role authenticated;
+  select * into r from public.billing_document_margin('invoice', inv.id);
+  -- Cost 2 × 80 + 10 × 80 / 50 = 176
+  if r.supplies_cost <> 176 or r.margin <> 52.80 then
+    reset role; raise exception 'FAIL: box margin % %', r.supplies_cost, r.margin;
+  end if;
+  -- Off the list: only a line copied from a visible document may still use it.
+  perform public.billing_save_supply(jsonb_build_object('id', kit.id, 'active', false));
+  reset role;
+  perform test_helpers.as_staff(staff_a);
+  set local role authenticated;
+  est := public.billing_save_estimate(jsonb_build_object('customer_id', cust.id, 'surcharge_percent', 0,
+    'items', jsonb_build_array(jsonb_build_object('supply_id', kit.id, 'copied_from', line_id,
+      'quantity', 1, 'per_unit', true, 'markup_percent', 30))));
+  if est.total <> 2.08 then reset role; raise exception 'FAIL: copied off-list line %', est.total; end if;
+  reset role;
+  perform test_helpers.as_staff(staff_b);
+  set local role authenticated;
+  begin
+    cust := public.billing_save_customer('{"display_name":"Staff B Copy"}'::jsonb);
+    perform public.billing_save_estimate(jsonb_build_object('customer_id', cust.id,
+      'items', jsonb_build_array(jsonb_build_object('supply_id', kit.id, 'copied_from', line_id))));
+    raise exception 'FAIL: staff B copied a line of staff A';
+  exception when no_data_found then null; end;
+  reset role;
+  raise notice 'PASS: billing_boxes_copies_conversion';
 
   raise notice 'PASS: all_billing_supplies_assertions';
 end $$;
