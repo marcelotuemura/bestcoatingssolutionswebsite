@@ -198,7 +198,7 @@ export default async function BillingSettingsPage({
             </div>
           </Panel>
 
-          <Panel title="Payment instructions (printed on every estimate and invoice)">
+          <Panel title="Payment instructions">
             <textarea
               name="payment_instructions"
               defaultValue={s.payment_instructions}
@@ -207,9 +207,21 @@ export default async function BillingSettingsPage({
               aria-label="Payment instructions"
             />
             <p className="mt-1 text-xs text-[#5b6675]">
-              E.g. who to make checks out to, Zelle email or phone, bank
-              transfer details.
+              Printed on estimates. Invoices print the payment types chosen on
+              each one instead. Do not type bank account numbers here: customers
+              paying by wire are asked to call you.
             </p>
+            <div className="mt-3 max-w-xs">
+              <label className={label} htmlFor="zelle_contact">
+                Zelle phone or email (printed when an invoice takes Zelle)
+              </label>
+              <input
+                id="zelle_contact"
+                name="zelle_contact"
+                defaultValue={s.zelle_contact}
+                className={input}
+              />
+            </div>
           </Panel>
 
           <Panel title="Standard terms">

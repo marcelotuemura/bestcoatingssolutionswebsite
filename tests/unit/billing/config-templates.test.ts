@@ -82,6 +82,7 @@ const settings: BillingSettings = {
   card_surcharge_percent: 3,
   card_surcharge_enabled: true,
   payment_instructions: 'Checks payable to Best Coatings Solutions LLC.',
+  zelle_contact: '305-747-8352',
   estimate_terms: '',
   invoice_terms: '',
   estimate_valid_days: 30,
@@ -150,6 +151,46 @@ describe('email templates', () => {
     expect(mail.html).toContain('Pay $153.50 by card');
     expect(mail.text).toContain('Balance due $153.50');
     expect(mail.html).not.toContain('surcharge');
+  });
+
+  it('invoice email asks for the deposit and prints only the chosen ways to pay', () => {
+    const invoice = {
+      number: 'INV-1003',
+      title: '',
+      total: 1000,
+      surcharge_percent: 0,
+      surcharge_amount: 0,
+      amount_paid: 0,
+      balance_due: 1000,
+      deposit_amount: 500,
+      deposit_due_date: '2027-01-05',
+      due_date: '2027-01-17',
+      payment_methods: ['wire', 'card'],
+    } as unknown as Invoice;
+    const base = {
+      settings,
+      customer,
+      craft: null,
+      viewUrl: 'https://x.test/v',
+    };
+    const mail = invoiceEmail({
+      ...base,
+      invoice,
+      payUrl: 'https://x.test/c/pay/invoice/t?deposit=1',
+    });
+    expect(mail.html).toContain('Pay $500.00 deposit by card');
+    expect(mail.text).toContain('Deposit due by 2027-01-05: $500.00');
+    expect(mail.text).toContain('Bank wire: call 305-747-8352');
+    expect(mail.text).not.toContain('Zelle');
+    expect(mail.text).not.toContain('Checks payable');
+    // Once the deposit is in, the email is about the balance again.
+    const later = invoiceEmail({
+      ...base,
+      invoice: { ...invoice, amount_paid: 500, balance_due: 500 },
+      payUrl: 'https://x.test/c/pay/invoice/t',
+    });
+    expect(later.html).toContain('Pay $500.00 by card');
+    expect(later.text).not.toContain('Deposit due');
   });
 
   it('receipt shows the surcharge as its own line', () => {

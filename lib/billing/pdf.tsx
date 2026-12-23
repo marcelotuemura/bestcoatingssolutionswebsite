@@ -10,6 +10,7 @@ import {
   renderToBuffer,
 } from '@react-pdf/renderer';
 import { formatUsd } from '@/lib/billing/money';
+import { depositDue, howToPay } from '@/lib/billing/payment-options';
 import type {
   DocumentBundle,
   Estimate,
@@ -201,6 +202,8 @@ function BillingPdf(props: Props) {
   const isEstimate = props.kind === 'estimate';
   const est = isEstimate ? (doc as Estimate) : null;
   const inv = !isEstimate ? (doc as Invoice) : null;
+  const deposit = inv ? depositDue(inv) : 0;
+  const payLines = inv ? howToPay(settings, inv) : null;
 
   const address = [
     customer.address_line1,
@@ -429,6 +432,25 @@ function BillingPdf(props: Props) {
                   <Text style={s.grandText}>BALANCE DUE</Text>
                   <Text style={s.grandText}>{formatUsd(inv!.balance_due)}</Text>
                 </View>
+                {deposit > 0 ? (
+                  <>
+                    <View
+                      style={[s.totalRow, { fontFamily: 'Helvetica-Bold' }]}
+                    >
+                      <Text>
+                        Deposit due{' '}
+                        {inv!.deposit_due_date
+                          ? `by ${fmtDate(inv!.deposit_due_date)}`
+                          : 'now'}
+                      </Text>
+                      <Text>{formatUsd(deposit)}</Text>
+                    </View>
+                    <View style={s.totalRow}>
+                      <Text>Rest by {fmtDate(inv!.due_date)}</Text>
+                      <Text>{formatUsd(inv!.balance_due - deposit)}</Text>
+                    </View>
+                  </>
+                ) : null}
               </>
             )}
           </View>
@@ -447,13 +469,24 @@ function BillingPdf(props: Props) {
 
         <View style={s.payBox} wrap={false}>
           <Text style={s.boxTitle}>HOW TO PAY</Text>
-          <Text style={{ lineHeight: 1.3 }}>
-            {settings.payment_instructions}
-          </Text>
-          <Text style={{ color: MUTED, marginTop: 4, lineHeight: 1.3 }}>
-            Card payments are accepted online through the secure payment link,
-            for the amounts shown on this {isEstimate ? 'estimate' : 'invoice'}.
-          </Text>
+          {payLines ? (
+            payLines.map((line) => (
+              <Text key={line} style={{ lineHeight: 1.3, marginBottom: 2 }}>
+                {line}
+              </Text>
+            ))
+          ) : (
+            <>
+              <Text style={{ lineHeight: 1.3 }}>
+                {settings.payment_instructions}
+              </Text>
+              <Text style={{ color: MUTED, marginTop: 4, lineHeight: 1.3 }}>
+                Card payments are accepted online through the secure payment
+                link, for the amounts shown on this{' '}
+                {isEstimate ? 'estimate' : 'invoice'}.
+              </Text>
+            </>
+          )}
         </View>
 
         <View style={s.footer} fixed>

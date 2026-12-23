@@ -139,12 +139,12 @@ begin
   est := public.billing_save_estimate(jsonb_build_object(
     'id', est.id, 'customer_id', cust.id, 'craft_id', boat.id, 'surcharge_percent', 3));
   if est.total <> 683.30 then reset role; raise exception 'FAIL: surcharge back to 3%% total %', est.total; end if;
-  -- Invoice staff cannot void, or record wire/card payments
+  -- Invoice staff cannot void, or record ACH/card payments
   perform test_helpers.expect_denied(format($q$select public.billing_void_estimate('%s')$q$, est.id),
     'staff void estimate');
   perform test_helpers.expect_denied(format(
-    $q$select public.billing_record_payment('{"estimate_id":"%s","amount":10,"method":"wire"}'::jsonb)$q$, est.id),
-    'staff record wire payment');
+    $q$select public.billing_record_payment('{"estimate_id":"%s","amount":10,"method":"ach"}'::jsonb)$q$, est.id),
+    'staff record ACH payment');
   -- Customer-facing accept is service-only
   perform test_helpers.expect_denied(format(
     $q$select public.billing_accept_estimate_public('%s','Jane Boater','1.2.3.4')$q$, est.public_token),
@@ -215,6 +215,17 @@ begin
 
   perform test_helpers.as_staff(owner1);
   set local role authenticated;
+  perform test_helpers.expect_denied(format(
+    $q$select public.billing_mark_invoice_sent('%s')$q$, inv.id), 'send without payment options');
+  inv := public.billing_save_invoice(jsonb_build_object('id', inv.id, 'customer_id', cust.id,
+    'payment_methods', jsonb_build_array('card', 'zelle')));
+  perform test_helpers.expect_denied(format(
+    $q$select public.billing_mark_invoice_sent('%s')$q$, inv.id), 'send without a deposit answer');
+  inv := public.billing_save_invoice(jsonb_build_object('id', inv.id, 'customer_id', cust.id,
+    'deposit_requested', false));
+  if inv.total <> 683.30 or inv.payment_methods <> array['card', 'zelle'] or inv.deposit_amount <> 0 then
+    reset role; raise exception 'FAIL: payment answers changed the invoice % % %', inv.total, inv.payment_methods, inv.deposit_amount;
+  end if;
   inv := public.billing_mark_invoice_sent(inv.id);
   perform test_helpers.expect_denied(format(
     $q$select public.billing_record_payment('{"invoice_id":"%s","amount":1000,"method":"cash"}'::jsonb)$q$, inv.id),
@@ -301,7 +312,61 @@ begin
      or est.work_order_id is null then
     raise exception 'FAIL: click accept % % %', est.status, est.accepted_via, est.work_order_id;
   end if;
+  perform public.billing_note_deposit_method(est.public_token, 'zelle');
+  select * into est from public.billing_estimates where id = est.id;
+  if est.deposit_method <> 'zelle' or est.deposit_paid <> 0 then
+    raise exception 'FAIL: deposit method % paid %', est.deposit_method, est.deposit_paid;
+  end if;
+  perform test_helpers.expect_denied(format(
+    $q$select public.billing_note_deposit_method('%s','check')$q$, est.public_token), 'unknown deposit method');
+  perform test_helpers.as_staff(owner1);
+  set local role authenticated;
+  perform test_helpers.expect_denied(format(
+    $q$select public.billing_note_deposit_method('%s','wire')$q$, est.public_token), 'deposit method is service only');
+  reset role;
   raise notice 'PASS: phase1_click_accept_records_and_creates_work_order';
+
+  -- ── Payment options and deposit on an invoice ───────────────────────────
+  perform test_helpers.as_staff(editor1);
+  set local role authenticated;
+  inv := public.billing_save_invoice(jsonb_build_object(
+    'customer_id', cust.id, 'title', 'Wire job', 'surcharge_percent', 0, 'tax_rate', 0,
+    'due_date', current_date + 30, 'payment_methods', jsonb_build_array('wire', 'wire', 'check'),
+    'deposit_requested', true, 'deposit_mode', 'percent', 'deposit_percent', 35,
+    'deposit_due_date', current_date + 5,
+    'items', jsonb_build_array(jsonb_build_object('description', 'Wrap', 'unit_price', 1000.10))));
+  if inv.deposit_amount <> 350.04 or cardinality(inv.payment_methods) <> 2 then
+    reset role; raise exception 'FAIL: invoice deposit % methods %', inv.deposit_amount, inv.payment_methods;
+  end if;
+  -- The deposit follows the lines, and a later save without the answers keeps them.
+  inv := public.billing_save_invoice(jsonb_build_object('id', inv.id, 'customer_id', cust.id,
+    'items', jsonb_build_array(jsonb_build_object('description', 'Wrap', 'unit_price', 2000))));
+  if inv.deposit_amount <> 700 or inv.deposit_due_date is null then
+    reset role; raise exception 'FAIL: deposit after line change %', inv.deposit_amount;
+  end if;
+  perform test_helpers.expect_denied(format(
+    $q$select public.billing_save_invoice('{"id":"%s","customer_id":"%s","payment_methods":["bitcoin"]}'::jsonb)$q$,
+    inv.id, cust.id), 'unknown payment method');
+  perform test_helpers.expect_denied(format(
+    $q$select public.billing_save_invoice('{"id":"%s","customer_id":"%s","deposit_requested":true,"deposit_mode":"fixed","deposit_fixed":"0"}'::jsonb)$q$,
+    inv.id, cust.id), 'zero fixed deposit');
+  perform test_helpers.expect_denied(format(
+    $q$select public.billing_save_invoice('{"id":"%s","customer_id":"%s","deposit_requested":true,"deposit_due_date":"2099-01-01"}'::jsonb)$q$,
+    inv.id, cust.id), 'deposit due after the invoice');
+  inv := public.billing_mark_invoice_sent(inv.id);
+  -- Staff record a bank wire; it counts toward the deposit and the balance.
+  perform public.billing_record_payment(jsonb_build_object(
+    'invoice_id', inv.id, 'amount', 700, 'method', 'wire', 'reference', 'FED123'));
+  reset role;
+  select * into inv from public.billing_invoices where id = inv.id;
+  if inv.amount_paid <> 700 or inv.balance_due <> 1300 or inv.status <> 'partially_paid' then
+    raise exception 'FAIL: wire deposit % % %', inv.amount_paid, inv.balance_due, inv.status;
+  end if;
+  perform test_helpers.as_service();
+  perform test_helpers.expect_denied(format(
+    $q$select public.billing_prepare_payment_link('invoice','%s','balance',null)$q$, inv.id),
+    'card link on a wire-only invoice');
+  raise notice 'PASS: phase1_invoice_payment_options_and_deposit';
 
   -- Counters are gapless and sequential
   select count(*) into n from public.billing_estimates where number like 'EST-%';

@@ -26,7 +26,8 @@ import { PaperView } from '@/components/billing/PaperView';
 import { MarginPanel } from '@/components/billing/MarginPanel';
 import { PartialLinkBuilder } from '@/components/billing/PartialLinkBuilder';
 import { requireBillingPage } from '@/lib/billing/access';
-import { billingBaseUrl } from '@/lib/billing/config';
+import { acceptsCard, depositDue } from '@/lib/billing/payment-options';
+import { billingBaseUrl, resolveStripeMode } from '@/lib/billing/config';
 import {
   isBillingDatabaseConfigured,
   withBillingActor,
@@ -170,6 +171,13 @@ export default async function InvoicePage({
           key={bundle.items[0]?.id ?? 'empty'}
           kind="invoice"
           costs={costs}
+          cardMode={resolveStripeMode()}
+          standardSurcharge={
+            bundle.settings.card_surcharge_enabled
+              ? bundle.settings.card_surcharge_percent
+              : 0
+          }
+          alreadyPaid={inv.amount_paid}
           defaultMarkup={bundle.settings.default_markup_percent}
           taxOnSurcharge={bundle.settings.tax_on_surcharge}
           customers={customers}
@@ -185,6 +193,12 @@ export default async function InvoicePage({
             labor_rate: inv.labor_rate,
             surcharge_percent: inv.surcharge_percent,
             due_date: inv.due_date,
+            payment_methods: inv.payment_methods,
+            deposit_requested: inv.deposit_requested,
+            deposit_mode: inv.deposit_mode,
+            deposit_percent: inv.deposit_percent,
+            deposit_fixed: inv.deposit_fixed,
+            deposit_due_date: inv.deposit_due_date,
             items: bundle.items,
           }}
         />
@@ -207,7 +221,7 @@ export default async function InvoicePage({
                   className={`${input} text-xs`}
                   data-testid="invoice-public-url"
                 />
-                {open ? (
+                {open && acceptsCard(inv) ? (
                   <>
                     <label
                       className="mt-2 mb-1 block text-xs text-[#5b6675]"
@@ -233,7 +247,8 @@ export default async function InvoicePage({
               <RecordPaymentPanel
                 documentType="invoice"
                 documentId={inv.id}
-                suggested={inv.balance_due}
+                suggested={depositDue(inv) || inv.balance_due}
+                defaultMethod={inv.payment_methods?.find((m) => m !== 'card')}
                 staffOnly={access.isStaffOnly}
               />
             ) : null}

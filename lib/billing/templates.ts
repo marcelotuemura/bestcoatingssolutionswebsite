@@ -1,3 +1,4 @@
+import { depositDue, howToPay } from '@/lib/billing/payment-options';
 import { escapeHtml } from '@/lib/billing/email';
 import { formatUsd } from '@/lib/billing/money';
 import type {
@@ -70,7 +71,7 @@ export function estimateEmail(input: {
       ? '<p>This estimate is already accepted. This copy is for your records.</p>'
       : '') +
     (depositDue
-      ? `<p>A deposit of <strong>${formatUsd(e.deposit_amount)}</strong> books the work.${accepted ? '' : ' Paying the deposit online also accepts the estimate.'}</p>`
+      ? `<p>A deposit of <strong>${formatUsd(e.deposit_amount)}</strong> books the work.${accepted ? '' : ' When you accept, you can choose credit card, Zelle or bank wire.'}</p>`
       : '');
   const reviewLabel = accepted ? 'View estimate' : 'Review and accept estimate';
   const buttons =
@@ -104,7 +105,7 @@ ${deposit}
       ? 'This estimate is already accepted. This copy is for your records.'
       : '',
     depositDue
-      ? `Deposit to book the work: ${formatUsd(e.deposit_amount)}${accepted ? '' : ' (paying it also accepts the estimate)'}.`
+      ? `Deposit to book the work: ${formatUsd(e.deposit_amount)}${accepted ? '' : ' (choose how to pay it when you accept)'}.`
       : '',
     '',
     `${accepted ? 'View' : 'Review and accept'}: ${input.viewUrl}`,
@@ -130,6 +131,12 @@ export function invoiceEmail(input: {
   payUrl: string | null;
 }): RenderedEmail {
   const { settings, invoice: i, customer, craft } = input;
+  const deposit = depositDue(i);
+  const depositBy = i.deposit_due_date ? `by ${i.deposit_due_date}` : 'now';
+  const payAmount = deposit > 0 ? deposit : i.balance_due;
+  const payLabel = `Pay ${formatUsd(payAmount)}${deposit > 0 ? ' deposit' : ''} by card`;
+  const instructions =
+    howToPay(settings, i)?.join('\n') ?? settings.payment_instructions;
   const name = customer.display_name.split(' ')[0] || customer.display_name;
   const boat = craftLine(craft);
   const credited =
@@ -146,9 +153,10 @@ ${i.surcharge_percent > 0 ? `<tr><td style="padding:2px 16px 2px 0;color:#5b6675
 ${credited}
 <tr><td style="padding:2px 16px 2px 0;color:#5b6675">Balance due</td><td style="font-weight:700">${formatUsd(i.balance_due)}</td></tr>
 <tr><td style="padding:2px 16px 2px 0;color:#5b6675">Due date</td><td>${escapeHtml(i.due_date)}</td></tr>
+${deposit > 0 ? `<tr><td style="padding:2px 16px 2px 0;font-weight:700">Deposit due ${escapeHtml(depositBy)}</td><td style="font-weight:700">${formatUsd(deposit)}</td></tr>` : ''}
 </table>
-<p style="margin:20px 0 8px">${input.payUrl ? button(input.payUrl, `Pay ${formatUsd(i.balance_due)} by card`, true) : ''}${button(input.viewUrl, 'View invoice', !input.payUrl)}</p>
-<p style="white-space:pre-line;font-size:14px">${escapeHtml(settings.payment_instructions)}</p>
+<p style="margin:20px 0 8px">${input.payUrl ? button(input.payUrl, payLabel, true) : ''}${button(input.viewUrl, 'View invoice', !input.payUrl)}</p>
+<p style="white-space:pre-line;font-size:14px">${escapeHtml(instructions)}</p>
 <p style="color:#5b6675;font-size:13px">Questions? Reply to this email or call ${escapeHtml(settings.company_phone)}.</p>`,
   );
   const text = [
@@ -156,11 +164,14 @@ ${credited}
     '',
     `Invoice ${i.number}${i.title ? ` for ${i.title}` : ''}${boat ? ` on ${boat}` : ''}.`,
     `Total ${formatUsd(i.total)}${i.surcharge_percent > 0 ? ` (includes ${i.surcharge_percent}% surcharge, ${formatUsd(i.surcharge_amount)})` : ''}${i.amount_paid > 0 ? ` · Paid ${formatUsd(i.amount_paid)}` : ''} · Balance due ${formatUsd(i.balance_due)} by ${i.due_date}`,
+    deposit > 0 ? `Deposit due ${depositBy}: ${formatUsd(deposit)}` : '',
     '',
-    input.payUrl ? `Pay by card: ${input.payUrl}` : '',
+    input.payUrl
+      ? `${deposit > 0 ? 'Pay deposit by card' : 'Pay by card'}: ${input.payUrl}`
+      : '',
     `View invoice: ${input.viewUrl}`,
     '',
-    settings.payment_instructions,
+    instructions,
     '',
     `${settings.company_name} · ${settings.company_phone}`,
   ]

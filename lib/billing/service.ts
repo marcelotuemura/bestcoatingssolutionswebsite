@@ -30,7 +30,8 @@ import {
   invoiceEmail,
   receiptEmail,
 } from '@/lib/billing/templates';
-import type { PaymentLink } from '@/lib/billing/types';
+import { acceptsCard, depositDue } from '@/lib/billing/payment-options';
+import type { DepositOption, PaymentLink } from '@/lib/billing/types';
 
 export function estimatePublicPath(token: string) {
   return `/c/estimate/${token}`;
@@ -43,6 +44,10 @@ export function estimatePayPath(token: string) {
 }
 export function invoicePayPath(token: string) {
   return `/c/pay/invoice/${token}`;
+}
+/** The amount is worked out when opened, so an old link cannot pay twice. */
+export function invoiceDepositPayPath(token: string) {
+  return `${invoicePayPath(token)}?deposit=1`;
 }
 
 async function logEmail(
@@ -84,6 +89,9 @@ export async function sendEstimate(
     const { doc } = bundle;
     const invoiced = await isEstimateInvoiced(client, id);
     const payable =
+      // Before acceptance the email has one button: accept, then choose how to
+      // pay the deposit.
+      doc.status === 'accepted' &&
       !invoiced &&
       doc.deposit_amount - doc.deposit_paid >= 0.5 &&
       resolveStripeMode() !== 'off';
@@ -126,14 +134,19 @@ export async function sendInvoice(
     if (!bundle) return { ok: false, error: 'Invoice not found.' };
     const base = billingBaseUrl();
     const { doc } = bundle;
-    const payable = doc.balance_due >= 0.5 && resolveStripeMode() !== 'off';
+    const payable =
+      acceptsCard(doc) &&
+      doc.balance_due >= 0.5 &&
+      resolveStripeMode() !== 'off';
+    const payPath =
+      depositDue(doc) >= 0.5 ? invoiceDepositPayPath : invoicePayPath;
     const mail = invoiceEmail({
       settings: bundle.settings,
       invoice: doc,
       customer: bundle.customer,
       craft: bundle.craft,
       viewUrl: `${base}${invoicePublicPath(doc.public_token)}`,
-      payUrl: payable ? `${base}${invoicePayPath(doc.public_token)}` : null,
+      payUrl: payable ? `${base}${payPath(doc.public_token)}` : null,
     });
     const pdf = await renderInvoicePdf(customerSafeBundle(bundle));
     const result = await sendBillingEmail({
@@ -198,7 +211,7 @@ async function startCheckoutForLink(
 export async function startPublicCheckout(
   type: 'estimate' | 'invoice',
   token: string,
-  partialAmount: number | null,
+  partialAmount: number | 'deposit' | null,
 ): Promise<CheckoutStart> {
   if (resolveStripeMode() === 'off') {
     return {
@@ -228,9 +241,17 @@ export async function startPublicCheckout(
       }
       const bundle = await getInvoiceBundleByToken(client, token);
       if (!bundle) return { ok: false, error: 'This link is not valid.' };
+      const amount =
+        partialAmount === 'deposit' ? depositDue(bundle.doc) : partialAmount;
+      if (partialAmount === 'deposit' && !amount) {
+        return {
+          ok: false,
+          error: 'The deposit on this invoice has already been received.',
+        };
+      }
       const res = await client.query(
         `select * from public.billing_prepare_payment_link('invoice', $1, $2, $3)`,
-        [bundle.doc.id, partialAmount ? 'partial' : 'balance', partialAmount],
+        [bundle.doc.id, amount ? 'partial' : 'balance', amount],
       );
       const link = normalizeRow<PaymentLink>(res.rows[0]);
       return startCheckoutForLink(
@@ -258,11 +279,28 @@ export async function startPublicCheckout(
   }
 }
 
+/** Staff see this choice; a failure here must not undo the acceptance. */
+async function noteDepositMethod(token: string, method: DepositOption) {
+  try {
+    await withBillingService((client) =>
+      client.query('select public.billing_note_deposit_method($1, $2)', [
+        token,
+        method,
+      ]),
+    );
+  } catch (error) {
+    console.error('billing: deposit method not saved', {
+      code: (error as { code?: string }).code,
+    });
+  }
+}
+
 /** Customer clicks Accept and types their name. */
 export async function acceptEstimatePublic(
   token: string,
   name: string,
   ip: string,
+  method: DepositOption | null,
 ): Promise<ActionResult> {
   try {
     await withBillingService((client) =>
@@ -272,6 +310,7 @@ export async function acceptEstimatePublic(
         ip,
       ]),
     );
+    if (method) await noteDepositMethod(token, method);
     return {
       ok: true,
       message:

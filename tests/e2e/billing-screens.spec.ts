@@ -118,11 +118,7 @@ test('billing screens walkthrough', async ({ page, request }) => {
     .find((l) => l.startsWith('Review and accept:'))!
     .slice(18)
     .trim();
-  const pay = (mail.text as string)
-    .split('\n')
-    .find((l) => l.startsWith('Pay deposit now:'))!
-    .slice(16)
-    .trim();
+  const pay = view.replace('/c/estimate/', '/c/pay/estimate/');
 
   await page.goto(view);
   await shot('customer-estimate');
@@ -137,7 +133,11 @@ test('billing screens walkthrough', async ({ page, request }) => {
   await shot('work-order');
   await page.getByTestId('create-invoice').click();
   const invoiceId = page.url().split('/').pop()!.split('?')[0]!;
+  await page.getByLabel('Credit card', { exact: true }).check();
+  await page.getByLabel(/^No, the full amount/).check();
   await shot('invoice-draft-editor');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page).toHaveURL(/ok=Saved/);
   await page.getByTestId('send-invoice').click();
   await expect(page.getByTestId('flash-ok')).toContainText('marked sent');
   await shot('invoice-sent-staff');
