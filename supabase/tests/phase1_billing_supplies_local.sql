@@ -137,6 +137,8 @@ begin
   end loop;
   perform test_helpers.expect_denied(
     $q$select public.billing_save_settings('{"default_tax_rate":7}'::jsonb)$q$, 'staff default tax');
+  inv := public.billing_save_invoice(jsonb_build_object('id', inv.id, 'customer_id', cust.id,
+    'payment_methods', jsonb_build_array('card', 'zelle'), 'deposit_requested', false));
   inv := public.billing_mark_invoice_sent(inv.id);
   begin
     perform public.billing_save_invoice(jsonb_build_object('id', inv.id, 'customer_id', cust.id, 'tax_rate', 5));

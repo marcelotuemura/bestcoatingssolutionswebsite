@@ -22,8 +22,14 @@ import {
   roundCents,
   supplyPrice,
 } from '@/lib/billing/money';
-import type { Craft, Customer, LineItem } from '@/lib/billing/types';
+import type {
+  Craft,
+  Customer,
+  LineItem,
+  PaymentOption,
+} from '@/lib/billing/types';
 import { CustomerPicker } from '@/components/billing/CustomerPicker';
+import { InvoicePaymentFields } from '@/components/billing/InvoicePaymentFields';
 import {
   SupplyFields,
   type SupplierOption,
@@ -103,6 +109,10 @@ export type EditorInitial = {
   deposit_mode?: 'percent' | 'fixed';
   deposit_percent?: number;
   deposit_fixed?: number | null;
+  /** Invoices only; null or missing until someone answers. */
+  payment_methods?: PaymentOption[] | null;
+  deposit_requested?: boolean | null;
+  deposit_due_date?: string | null;
   items?: LineItem[];
 };
 
@@ -114,6 +124,9 @@ export function DocumentEditor({
   costs = {},
   defaultMarkup = 30,
   taxOnSurcharge = true,
+  standardSurcharge = 0,
+  alreadyPaid = 0,
+  cardMode = 'off',
 }: {
   readonly kind: 'estimate' | 'invoice';
   readonly initial: EditorInitial;
@@ -124,6 +137,11 @@ export function DocumentEditor({
   /** Markup used when a new supply has none of its own. */
   readonly defaultMarkup?: number;
   readonly taxOnSurcharge?: boolean;
+  /** Surcharge put back when card is chosen on an invoice. */
+  readonly standardSurcharge?: number;
+  readonly alreadyPaid?: number;
+  /** Online card payments: off, test, live or fake. */
+  readonly cardMode?: string;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -162,10 +180,24 @@ export function DocumentEditor({
   const [depositChoice, setDepositChoice] = useState<string>(
     initial.deposit_mode === 'fixed'
       ? 'fixed'
-      : String(initial.deposit_percent ?? 50),
+      : // An invoice asks yes or no first, so 0% is not a choice there.
+        String(
+          kind === 'invoice'
+            ? initial.deposit_percent || 50
+            : (initial.deposit_percent ?? 50),
+        ),
   );
   const [depositFixed, setDepositFixed] = useState(
     initial.deposit_fixed != null ? String(initial.deposit_fixed) : '',
+  );
+  const [methods, setMethods] = useState<PaymentOption[]>(
+    initial.payment_methods ?? [],
+  );
+  const [depositRequested, setDepositRequested] = useState<boolean | null>(
+    initial.deposit_requested ?? null,
+  );
+  const [depositDueDate, setDepositDueDate] = useState(
+    initial.deposit_due_date ?? '',
   );
   const [rows, setRows] = useState<Row[]>(() =>
     initial.items?.length
@@ -215,7 +247,7 @@ export function DocumentEditor({
     [rows, taxRate, surchargePct, taxOnSurcharge],
   );
   const deposit =
-    kind === 'estimate'
+    kind === 'estimate' || depositRequested
       ? computeDeposit(
           totals.total,
           depositChoice === 'fixed' ? 'fixed' : 'percent',
@@ -247,6 +279,24 @@ export function DocumentEditor({
       ),
     );
     setLaborRate(next);
+  }
+
+  /** The surcharge covers card fees: 0 while an invoice takes no cards. */
+  function surchargeFor(value: number): string {
+    return methods.length > 0 && !methods.includes('card')
+      ? '0'
+      : String(value);
+  }
+
+  function changeMethods(next: PaymentOption[]) {
+    const had = methods.includes('card');
+    const has = next.includes('card');
+    if (has && !had && !Number(surchargePct)) {
+      setSurchargePct(String(standardSurcharge));
+    } else if (!has && next.length > 0 && (had || methods.length === 0)) {
+      setSurchargePct('0');
+    }
+    setMethods(next);
   }
 
   async function findSupplies(q: string) {
@@ -343,7 +393,7 @@ export function DocumentEditor({
       }
     }
     if (
-      kind === 'estimate' &&
+      (kind === 'estimate' || depositRequested) &&
       depositChoice === 'fixed' &&
       depositFixed.trim() &&
       plainNumber(depositFixed) === null
@@ -364,6 +414,16 @@ export function DocumentEditor({
     if (bad) {
       setError(bad);
       return;
+    }
+    if (depositRequested) {
+      if (depositChoice === 'fixed' && !Number(depositFixed)) {
+        setError('Enter the deposit amount.');
+        return;
+      }
+      if (depositDueDate && dateValue && depositDueDate > dateValue) {
+        setError('The deposit cannot be due after the invoice due date.');
+        return;
+      }
     }
     const items = rows
       .filter((r) => r.description.trim())
@@ -398,13 +458,16 @@ export function DocumentEditor({
     };
     if (kind === 'estimate') {
       payload.valid_until = dateValue;
-      payload.deposit_mode = depositChoice === 'fixed' ? 'fixed' : 'percent';
-      payload.deposit_percent = depositChoice === 'fixed' ? '0' : depositChoice;
-      payload.deposit_fixed =
-        depositChoice === 'fixed' ? depositFixed || '0' : undefined;
     } else {
       payload.due_date = dateValue;
+      payload.payment_methods = methods;
+      payload.deposit_requested = depositRequested;
+      payload.deposit_due_date = depositDueDate;
     }
+    payload.deposit_mode = depositChoice === 'fixed' ? 'fixed' : 'percent';
+    payload.deposit_percent = depositChoice === 'fixed' ? '0' : depositChoice;
+    payload.deposit_fixed =
+      depositChoice === 'fixed' ? depositFixed || '0' : undefined;
     startTransition(async () => {
       const res =
         kind === 'estimate'
@@ -435,7 +498,7 @@ export function DocumentEditor({
               setCraftId('');
               if (reuseNote) {
                 // Drop the surcharge copied from the customer picked before.
-                setSurchargePct(String(initial.surcharge_percent));
+                setSurchargePct(surchargeFor(initial.surcharge_percent));
               }
               setReuseNote(null);
               if (!picked) {
@@ -451,9 +514,10 @@ export function DocumentEditor({
               // Reuse this customer's last surcharge on a new document. Tax is
               // never copied: it always starts at the default.
               if (picked.last && !initial.id && !initial.copied) {
-                setSurchargePct(String(picked.last.surcharge_percent));
+                const reused = surchargeFor(picked.last.surcharge_percent);
+                setSurchargePct(reused);
                 setReuseNote(
-                  `Surcharge ${picked.last.surcharge_percent}% taken from this customer's last document.`,
+                  `Surcharge ${reused}% taken from this customer's last document.`,
                 );
               }
             }}
@@ -997,6 +1061,26 @@ export function DocumentEditor({
           ) : null}
         </dl>
       </div>
+
+      {kind === 'invoice' ? (
+        <InvoicePaymentFields
+          methods={methods}
+          onMethods={changeMethods}
+          requested={depositRequested}
+          onRequested={setDepositRequested}
+          choice={depositChoice}
+          onChoice={setDepositChoice}
+          fixed={depositFixed}
+          onFixed={setDepositFixed}
+          dueDate={depositDueDate}
+          onDueDate={setDepositDueDate}
+          invoiceDueDate={dateValue}
+          deposit={deposit}
+          total={totals.total}
+          alreadyPaid={alreadyPaid}
+          cardMode={cardMode}
+        />
+      ) : null}
 
       <div className="flex items-center gap-3 border-t border-[#e3e7ec] bg-[#fafbfc] px-4 py-3">
         <button

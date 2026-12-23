@@ -71,6 +71,7 @@ const DATE_FIELDS = new Set([
   'issue_date',
   'valid_until',
   'due_date',
+  'deposit_due_date',
   'scheduled_date',
 ]);
 

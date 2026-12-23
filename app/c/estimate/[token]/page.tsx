@@ -1,5 +1,6 @@
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
+import { AcceptEstimate } from '@/components/billing/AcceptEstimate';
 import { PaperView } from '@/components/billing/PaperView';
 import { resolveStripeMode } from '@/lib/billing/config';
 import {
@@ -11,7 +12,12 @@ import {
   getEstimateBundleByToken,
   isEstimateInvoiced,
 } from '@/lib/billing/repo';
-import { acceptEstimatePublic, estimatePayPath } from '@/lib/billing/service';
+import { depositOptions, isDepositOption } from '@/lib/billing/payment-options';
+import {
+  acceptEstimatePublic,
+  estimatePayPath,
+  startPublicCheckout,
+} from '@/lib/billing/service';
 import { todayLocal } from '@/lib/billing/dates';
 
 export const dynamic = 'force-dynamic';
@@ -28,10 +34,21 @@ async function acceptAction(form: FormData) {
   const h = await headers();
   const ip =
     h.get('x-forwarded-for')?.split(',')[0]?.trim() || h.get('x-real-ip') || '';
-  const r = await acceptEstimatePublic(token, name, ip);
-  redirect(
-    `/c/estimate/${token}?${r.ok ? 'accepted=1' : `error=${encodeURIComponent(r.error)}`}`,
-  );
+  const picked = form.get('method');
+  const method = isDepositOption(picked) ? picked : null;
+  const back = `/c/estimate/${token}`;
+  const r = await acceptEstimatePublic(token, name, ip, method);
+  if (!r.ok) redirect(`${back}?error=${encodeURIComponent(r.error)}`);
+  if (method === 'card') {
+    const pay = await startPublicCheckout('estimate', token, null);
+    // Accepted either way: the page still offers every way to pay.
+    redirect(
+      pay.ok
+        ? pay.redirectTo
+        : `${back}?accepted=1&error=${encodeURIComponent(pay.error)}`,
+    );
+  }
+  redirect(`${back}?accepted=1`);
 }
 
 export default async function CustomerEstimatePage({
@@ -61,6 +78,12 @@ export default async function CustomerEstimatePage({
     (e.status === 'sent' || e.status === 'accepted') &&
     resolveStripeMode() !== 'off';
   const expired = e.valid_until < todayLocal();
+  // The way the customer picked comes first; the others stay available.
+  const payRows = depositOptions(canPay).sort(
+    (a, b) =>
+      Number(b.value === e.deposit_method) -
+      Number(a.value === e.deposit_method),
+  );
 
   return (
     <main className="mx-auto max-w-[880px] px-4 py-6">
@@ -100,88 +123,90 @@ export default async function CustomerEstimatePage({
         </p>
       ) : null}
 
-      {e.status === 'sent' || canPay ? (
+      {e.status === 'sent' ? (
         <section
           className="mb-5 border border-[#d7dde4] bg-white p-5"
           data-testid="customer-actions"
         >
-          <div className="flex flex-wrap items-start justify-between gap-6">
-            {e.status === 'sent' ? (
-              <form
-                action={acceptAction}
-                className="min-w-[260px] flex-1 space-y-2"
-              >
-                <h2 className="text-base font-semibold">
-                  Accept this estimate
-                </h2>
-                {expired ? (
-                  <p className="text-sm text-[#a12a2a]">
-                    This estimate expired on {e.valid_until}. Call{' '}
-                    {s.company_phone} and we will update it.
-                  </p>
-                ) : (
-                  <>
-                    <input type="hidden" name="token" value={token} />
-                    <label
-                      className="block text-xs text-[#5b6675]"
-                      htmlFor="name"
-                    >
-                      Type your full name
-                    </label>
-                    <input
-                      id="name"
-                      name="name"
-                      required
-                      minLength={2}
-                      autoComplete="name"
-                      className="w-full border border-[#cbd3dc] px-2 py-1.5 text-sm"
-                    />
-                    <label className="flex items-start gap-2 text-sm">
-                      <input type="checkbox" name="agree" className="mt-1" />
-                      <span>
-                        I accept estimate {e.number} for {formatUsd(e.total)}{' '}
-                        and the terms shown below.
-                      </span>
-                    </label>
-                    <button
-                      type="submit"
-                      className="border border-[#0a1a2f] bg-white px-4 py-2 text-sm font-semibold hover:bg-[#f4f6f8]"
-                      data-testid="accept-estimate"
-                    >
-                      Accept estimate
-                    </button>
-                  </>
-                )}
-              </form>
-            ) : null}
-            {canPay ? (
-              <div className="min-w-[260px] flex-1">
-                <h2 className="text-base font-semibold">
-                  Pay the deposit by card
-                </h2>
-                <dl className="mt-2 space-y-0.5 text-sm">
-                  <div className="flex justify-between font-semibold">
-                    <dt>Deposit</dt>
-                    <dd>{formatUsd(depositDue)}</dd>
-                  </div>
-                </dl>
-                <a
-                  href={estimatePayPath(token)}
-                  className="mt-3 inline-block bg-[#0a1a2f] px-4 py-2 text-sm font-semibold text-white hover:bg-[#163254]"
-                  data-testid="pay-deposit"
-                >
-                  Pay {formatUsd(depositDue)} deposit
-                </a>
-                <p className="mt-2 text-xs text-[#5b6675]">
-                  {e.status === 'sent'
-                    ? 'Paying the deposit also accepts the estimate. '
-                    : ''}
-                  Secure card page by Stripe. You are charged exactly the amount
-                  shown.
+          {expired ? (
+            <p className="text-sm text-[#a12a2a]">
+              This estimate expired on {e.valid_until}. Call {s.company_phone}{' '}
+              and we will update it.
+            </p>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="text-base font-semibold">Ready to go ahead?</h2>
+                <p className="text-sm text-[#5b6675]">
+                  {depositDue > 0
+                    ? `Accept, then choose how to pay the ${formatUsd(depositDue)} deposit.`
+                    : 'Accept the estimate and we will call you to schedule the work.'}
                 </p>
               </div>
-            ) : null}
-          </div>
+              <AcceptEstimate
+                action={acceptAction}
+                token={token}
+                number={e.number}
+                total={e.total}
+                deposit={depositDue}
+                options={depositOptions(canPay)}
+              />
+            </div>
+          )}
+        </section>
+      ) : null}
+
+      {e.status === 'accepted' && !invoiced && depositDue > 0 ? (
+        <section
+          className="mb-5 border border-[#d7dde4] bg-white p-5"
+          data-testid="deposit-actions"
+        >
+          <h2 className="text-base font-semibold">
+            Pay the {formatUsd(depositDue)} deposit
+          </h2>
+          <ul className="mt-3 space-y-3 text-sm">
+            {payRows.map((o) => (
+              <li
+                key={o.value}
+                className={`border p-3 ${o.value === e.deposit_method ? 'border-[#0066cc] bg-[#f0f6fc]' : 'border-[#d7dde4]'}`}
+                data-testid={`deposit-${o.value}`}
+              >
+                <strong>{o.label}</strong>
+                {o.value === e.deposit_method ? ' (your choice)' : ''}
+                {o.value === 'card' ? (
+                  <div className="mt-2">
+                    <a
+                      href={estimatePayPath(token)}
+                      className="inline-block bg-[#0a1a2f] px-4 py-2 text-sm font-semibold text-white hover:bg-[#163254]"
+                      data-testid="pay-deposit"
+                    >
+                      Pay {formatUsd(depositDue)} deposit
+                    </a>
+                    <p className="mt-2 text-xs text-[#5b6675]">
+                      Secure card page by Stripe. You are charged exactly the
+                      amount shown.
+                    </p>
+                  </div>
+                ) : o.value === 'zelle' && s.zelle_contact ? (
+                  <p>
+                    Send {formatUsd(depositDue)} to{' '}
+                    <strong>{s.zelle_contact}</strong> and write {e.number} in
+                    the note.
+                  </p>
+                ) : (
+                  <p>
+                    Call {s.company_phone} for our{' '}
+                    {o.value === 'wire' ? 'bank' : 'Zelle'} details to send{' '}
+                    {formatUsd(depositDue)}, and give {e.number} as the
+                    reference.
+                    {o.value === 'wire'
+                      ? ' We never send bank details, or changes to them, by email.'
+                      : ''}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
         </section>
       ) : null}
 

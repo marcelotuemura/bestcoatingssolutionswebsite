@@ -111,6 +111,11 @@ export function buildCopy(input: {
     }
   } else {
     initial.due_date = date;
+    initial.deposit_percent = settings.default_deposit_percent;
+    // The deposit question is asked again on every new invoice.
+    if (source.type === 'invoice') {
+      initial.payment_methods = source.bundle.doc.payment_methods;
+    }
   }
 
   const note = [

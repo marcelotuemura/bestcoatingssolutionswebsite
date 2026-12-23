@@ -213,6 +213,29 @@ export default async function EstimatePage({
           </div>
         </form>
       ) : null}
+      {e.deposit_method &&
+      !invoice &&
+      e.status === 'accepted' &&
+      e.deposit_amount - e.deposit_paid > 0 ? (
+        <p
+          className="mb-4 border-l-4 border-[#c48a1c] bg-white px-3 py-2 text-sm"
+          data-testid="deposit-choice"
+        >
+          The customer chose to pay the{' '}
+          {formatUsd(e.deposit_amount - e.deposit_paid)} deposit by{' '}
+          <strong>
+            {
+              { card: 'credit card', zelle: 'Zelle', wire: 'bank wire' }[
+                e.deposit_method
+              ]
+            }
+          </strong>
+          .{' '}
+          {e.deposit_method === 'card'
+            ? 'It has not been paid yet.'
+            : 'It is not paid until you record it here.'}
+        </p>
+      ) : null}
       {e.work_order_id ? (
         <p className="mb-4 text-sm">
           Work order:{' '}
@@ -309,6 +332,11 @@ export default async function EstimatePage({
                 documentId={e.id}
                 suggested={e.deposit_amount - e.deposit_paid}
                 staffOnly={access.isStaffOnly}
+                defaultMethod={
+                  e.deposit_method && e.deposit_method !== 'card'
+                    ? e.deposit_method
+                    : undefined
+                }
               />
             ) : null}
             <PaymentsPanel

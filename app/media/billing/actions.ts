@@ -74,6 +74,7 @@ export async function saveSettingsAction(form: FormData) {
     card_surcharge_percent: str(form, 'card_surcharge_percent'),
     card_surcharge_enabled: form.get('card_surcharge_enabled') === 'on',
     payment_instructions: str(form, 'payment_instructions'),
+    zelle_contact: str(form, 'zelle_contact'),
     estimate_terms: str(form, 'estimate_terms'),
     invoice_terms: str(form, 'invoice_terms'),
     estimate_valid_days: str(form, 'estimate_valid_days'),
@@ -168,6 +169,10 @@ export type DocumentDraftInput = {
   deposit_mode?: 'percent' | 'fixed';
   deposit_percent?: string;
   deposit_fixed?: string;
+  /** Invoices only. Empty / null: not answered yet. */
+  payment_methods?: string[];
+  deposit_requested?: boolean | null;
+  deposit_due_date?: string;
   items: {
     kind: string;
     description: string;

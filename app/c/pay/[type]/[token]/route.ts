@@ -7,7 +7,8 @@ export const dynamic = 'force-dynamic';
 /**
  * Stable pay link used in emails: creates a fresh Stripe Checkout Session on
  * each click (sessions expire after 24h), then redirects to Stripe.
- * ?amount=123.45 on an invoice pays part of the balance.
+ * ?amount=123.45 on an invoice pays part of the balance; ?deposit=1 pays what
+ * is still open of its deposit.
  */
 export async function GET(
   req: Request,
@@ -26,9 +27,12 @@ export async function GET(
   if (!/^[0-9a-f]{64}$/.test(token))
     return new NextResponse('Not found', { status: 404 });
 
-  let partial: number | null = null;
-  const raw = new URL(req.url).searchParams.get('amount');
-  if (type === 'invoice' && raw) {
+  let partial: number | 'deposit' | null = null;
+  const query = new URL(req.url).searchParams;
+  const raw = query.get('amount');
+  if (type === 'invoice' && query.get('deposit')) {
+    partial = 'deposit';
+  } else if (type === 'invoice' && raw) {
     if (!/^\d+(\.\d{1,2})?$/.test(raw.trim())) {
       return NextResponse.redirect(
         new URL(

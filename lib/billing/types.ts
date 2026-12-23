@@ -11,6 +11,8 @@ export type BillingSettings = {
   card_surcharge_percent: number;
   card_surcharge_enabled: boolean;
   payment_instructions: string;
+  /** Phone or email customers send Zelle payments to. */
+  zelle_contact: string;
   estimate_terms: string;
   invoice_terms: string;
   estimate_valid_days: number;
@@ -111,9 +113,23 @@ export type Estimate = DocBase & {
   accepted_ip: string | null;
   accepted_via: 'click' | 'deposit_payment' | 'staff' | null;
   work_order_id: string | null;
+  /** How the customer said they will pay the deposit. */
+  deposit_method?: DepositOption | null;
 };
 
+export type PaymentOption = 'card' | 'wire' | 'zelle' | 'check' | 'cash';
+export type DepositOption = Extract<PaymentOption, 'card' | 'wire' | 'zelle'>;
+
 export type Invoice = DocBase & {
+  /** How the customer may pay; null until someone chooses. */
+  payment_methods: PaymentOption[] | null;
+  /** Deposit in advance? null until someone answers. */
+  deposit_requested: boolean | null;
+  deposit_mode: 'percent' | 'fixed';
+  deposit_percent: number;
+  deposit_fixed: number | null;
+  deposit_amount: number;
+  deposit_due_date: string | null;
   status: InvoiceStatus;
   due_date: string;
   estimate_id: string | null;

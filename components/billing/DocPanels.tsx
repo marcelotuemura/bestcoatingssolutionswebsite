@@ -20,7 +20,7 @@ const METHOD_LABEL: Record<string, string> = {
   cash: 'Cash',
   check: 'Check',
   zelle: 'Zelle',
-  wire: 'Wire',
+  wire: 'Bank wire',
   ach: 'ACH / bank transfer',
   card_manual: 'Card (terminal)',
   stripe: 'Card (Stripe)',
@@ -126,12 +126,14 @@ export function RecordPaymentPanel({
   documentId,
   suggested,
   staffOnly = false,
+  defaultMethod = 'check',
 }: {
   readonly documentType: 'estimate' | 'invoice';
   readonly documentId: string;
   readonly suggested: number;
-  /** Invoice staff may record cash, check and Zelle only (enforced in DB). */
+  /** Invoice staff: cash, check, Zelle and bank wire only (enforced in DB). */
   readonly staffOnly?: boolean;
+  readonly defaultMethod?: string;
 }) {
   return (
     <Panel
@@ -165,15 +167,13 @@ export function RecordPaymentPanel({
             id="pay-method"
             name="method"
             className={input}
-            defaultValue="check"
+            defaultValue={defaultMethod}
           >
             <option value="check">Check</option>
             <option value="zelle">Zelle</option>
+            <option value="wire">Bank wire</option>
             {staffOnly ? null : (
-              <>
-                <option value="ach">ACH / bank transfer</option>
-                <option value="wire">Wire</option>
-              </>
+              <option value="ach">ACH / bank transfer</option>
             )}
             <option value="cash">Cash</option>
             {staffOnly ? null : (
@@ -212,6 +212,7 @@ export function RecordPaymentPanel({
 }
 
 const ACTION_LABEL: Record<string, string> = {
+  deposit_method_chosen: 'Customer chose how to pay the deposit',
   created: 'Created',
   updated: 'Edited',
   sent: 'Marked sent',

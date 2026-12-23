@@ -7,6 +7,7 @@ import {
   isBillingDatabaseConfigured,
   withBillingActor,
 } from '@/lib/billing/db';
+import { resolveStripeMode } from '@/lib/billing/config';
 import { loadCopy } from '@/lib/billing/load-copy';
 import {
   getSettings,
@@ -74,6 +75,10 @@ export default async function NewInvoicePage({
       <DocumentEditor
         key={copy ? sp.from : 'blank'}
         costs={copy?.costs}
+        cardMode={resolveStripeMode()}
+        standardSurcharge={
+          settings.card_surcharge_enabled ? settings.card_surcharge_percent : 0
+        }
         defaultMarkup={settings.default_markup_percent}
         kind="invoice"
         taxOnSurcharge={settings.tax_on_surcharge}
@@ -92,6 +97,7 @@ export default async function NewInvoicePage({
               : 0,
             terms: settings.invoice_terms,
             due_date: addDays(settings.invoice_due_days),
+            deposit_percent: settings.default_deposit_percent,
           }
         }
       />

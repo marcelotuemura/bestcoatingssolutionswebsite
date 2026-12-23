@@ -165,6 +165,7 @@ alter table storage.objects enable row level security;
     'supabase/migrations/20261219150000_billing_advisor_hardening.sql',
     'supabase/migrations/20261222120000_billing_staff_rates_tax_zero.sql',
     'supabase/migrations/20261223120000_billing_form_supplies.sql',
+    'supabase/migrations/20261223130000_billing_invoice_payment_options.sql',
   ];
 
   for (const rel of migrations) {

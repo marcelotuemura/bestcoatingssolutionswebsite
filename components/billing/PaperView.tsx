@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- static brand logo, printable */
 import { formatUsd } from '@/lib/billing/money';
+import { depositDue, howToPay } from '@/lib/billing/payment-options';
 import type { DocumentBundle, Estimate, Invoice } from '@/lib/billing/types';
 
 function fmtDate(iso: string | null | undefined): string {
@@ -25,6 +26,8 @@ export function PaperView(props: Props) {
   const { doc, customer, craft, items, settings, payments } = bundle;
   const est = props.kind === 'estimate' ? (doc as Estimate) : null;
   const inv = props.kind === 'invoice' ? (doc as Invoice) : null;
+  const deposit = inv ? depositDue(inv) : 0;
+  const payLines = inv ? howToPay(settings, inv) : null;
   const paid = payments.reduce(
     (s, p) =>
       s +
@@ -291,6 +294,26 @@ export function PaperView(props: Props) {
                   {formatUsd(inv!.balance_due)}
                 </dd>
               </div>
+              {deposit > 0 ? (
+                <div
+                  className="space-y-1 bg-[#f4f6f8] px-2 py-1.5"
+                  data-testid="paper-deposit-due"
+                >
+                  <div className="flex justify-between font-semibold">
+                    <dt>
+                      Deposit due{' '}
+                      {inv!.deposit_due_date
+                        ? `by ${fmtDate(inv!.deposit_due_date)}`
+                        : 'now'}
+                    </dt>
+                    <dd>{formatUsd(deposit)}</dd>
+                  </div>
+                  <div className="flex justify-between text-[#5b6675]">
+                    <dt>Rest by {fmtDate(inv!.due_date)}</dt>
+                    <dd>{formatUsd(inv!.balance_due - deposit)}</dd>
+                  </div>
+                </div>
+              ) : null}
             </>
           )}
         </dl>
@@ -312,11 +335,23 @@ export function PaperView(props: Props) {
         <h3 className="mb-1 text-[10px] font-bold tracking-[0.12em] text-[#0066cc]">
           HOW TO PAY
         </h3>
-        <p className="whitespace-pre-line">{settings.payment_instructions}</p>
-        <p className="mt-1 text-xs text-[#5b6675]">
-          Card payments are taken through a secure Stripe page, for the amounts
-          shown above.
-        </p>
+        {payLines ? (
+          <ul className="space-y-1" data-testid="how-to-pay">
+            {payLines.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        ) : (
+          <>
+            <p className="whitespace-pre-line">
+              {settings.payment_instructions}
+            </p>
+            <p className="mt-1 text-xs text-[#5b6675]">
+              Card payments are taken through a secure Stripe page, for the
+              amounts shown above.
+            </p>
+          </>
+        )}
       </section>
       <footer className="mt-6 flex justify-between border-t border-[#d7dde4] pt-2 text-[11px] text-[#5b6675]">
         <span>{settings.company_name}</span>

@@ -162,8 +162,13 @@ test('billing: estimate → deposit by card → work order → invoice → paid 
   expect(estMail.attachments[0]?.filename).toMatch(/^EST-\d+\.pdf$/);
   expect(estMail.attachments[0]!.bytes).toBeGreaterThan(2000);
   expect(estMail.html).toContain('Review and accept estimate');
-  const payDepositUrl = linkAfter(estMail.text, 'Pay deposit now:');
+  expect(estMail.text).not.toContain('Pay deposit now:');
   const estimateViewUrl = linkAfter(estMail.text, 'Review and accept:');
+  // Links emailed before the accept pop-up existed still work.
+  const payDepositUrl = estimateViewUrl.replace(
+    '/c/estimate/',
+    '/c/pay/estimate/',
+  );
 
   // Customer page: the surcharge is a line on the estimate itself
   await page.goto(estimateViewUrl);
@@ -172,8 +177,8 @@ test('billing: estimate → deposit by card → work order → invoice → paid 
   await expect(page.getByTestId('customer-actions')).not.toContainText(
     'surcharge',
   );
-  await expect(page.getByTestId('pay-deposit')).toHaveText(
-    'Pay $165.32 deposit',
+  await expect(page.getByTestId('customer-actions')).toContainText(
+    'the $165.32 deposit',
   );
 
   // Pay the deposit (local Stripe stand-in)
@@ -208,6 +213,7 @@ test('billing: estimate → deposit by card → work order → invoice → paid 
     'Deposits are credited',
   );
   const invoiceId = page.url().split('/').pop()!.split('?')[0]!;
+  await answerPayment(page, 'Credit card', 'Zelle');
   await page.goto(`/media/billing/invoices/${invoiceId}?view=paper`);
   await expect(page.getByTestId('paper-surcharge')).toHaveText('$9.00');
   await expect(page.getByTestId('paper-total')).toHaveText('$330.63');
@@ -303,21 +309,73 @@ test('billing: customer accepts by typing their name', async ({ page }) => {
   const stamp = Date.now();
   const email = `click.accept.${stamp}@example.test`;
   await login(page);
+  await page.goto('/media/billing/settings');
+  await page.locator('#zelle_contact').fill('305-555-0100');
+  await page.getByRole('button', { name: /^Save/ }).first().click();
+  await expect(page.getByTestId('flash-ok')).toBeVisible();
   const customerId = await addCustomer(page, `Click Accept ${stamp}`, email);
   const estimateId = await draftEstimate(page, customerId, 'Bottom paint');
   await page.getByTestId('send-estimate').click();
   await expect(page.getByTestId('flash-ok')).toBeVisible();
   const mail = await findMail(email, 'Estimate EST-');
   await page.goto(linkAfter(mail.text, 'Review and accept:'));
-  await page.locator('#name').fill('Click Accept Customer');
-  await page.getByLabel(/I accept estimate/).check();
   await page.getByTestId('accept-estimate').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByTestId('accept-deposit')).toHaveText('$165.32');
+  await dialog.locator('#name').fill('Click Accept Customer');
+  await dialog.getByLabel(/I accept estimate/).check();
+  // The browser will not submit until a way to pay is chosen.
+  await dialog.getByTestId('confirm-accept').click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel(/^Zelle/).check();
+  await shot(page, 'accept-1-dialog');
+  await page.setViewportSize({ width: 375, height: 700 });
+  await shot(page, 'accept-2-dialog-phone');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await dialog.getByTestId('confirm-accept').click();
   await expect(page.getByTestId('accepted-line')).toContainText(
     'Accepted by Click Accept Customer',
   );
+  await expect(page.getByTestId('deposit-zelle')).toContainText('your choice');
+  await expect(page.getByTestId('deposit-zelle')).toContainText('$165.32');
+  await expect(page.getByTestId('deposit-zelle')).toContainText('305-555-0100');
+  await shot(page, 'accept-3-customer-zelle');
   await page.goto(`/media/billing/estimates/${estimateId}`);
   await expect(page.getByTestId('status').first()).toHaveText('accepted');
   await expect(page.getByTestId('work-order-link')).toBeVisible();
+  // Staff see the choice; nothing counts as paid until it is recorded.
+  await expect(page.getByTestId('deposit-choice')).toContainText('Zelle');
+  await expect(page.locator('#pay-method')).toHaveValue('zelle');
+  await shot(page, 'accept-4-staff');
+  await page.getByRole('button', { name: /Record/ }).click();
+  await expect(page.getByTestId('payments-table')).toContainText('$165.32');
+  await expect(page.getByTestId('deposit-choice')).toHaveCount(0);
+
+  // Card: accepting goes straight to the card page. Leaving it keeps the
+  // estimate accepted, with every way to pay still on offer.
+  await draftEstimate(page, customerId, 'Topside paint');
+  await page.getByTestId('send-estimate').click();
+  await expect(page.getByTestId('flash-ok')).toBeVisible();
+  const view = await page
+    .locator('input[readonly][value*="/c/estimate/"]')
+    .first()
+    .inputValue();
+  await page.goto(new URL(view).pathname);
+  await page.getByTestId('accept-estimate').click();
+  await dialog.locator('#name').fill('Card Customer');
+  await dialog.getByLabel(/^Credit card/).check();
+  await dialog.getByLabel(/I accept estimate/).check();
+  await dialog.getByTestId('confirm-accept').click();
+  await expect(page.getByTestId('fake-total')).toHaveText('$165.32');
+  await page.goto(new URL(view).pathname);
+  await expect(page.getByTestId('accepted-line')).toContainText(
+    'Card Customer',
+  );
+  await expect(page.getByTestId('deposit-wire')).toContainText('Call');
+  await page.getByTestId('pay-deposit').click();
+  await page.getByTestId('fake-pay').click();
+  await expect(page.getByTestId('customer-paid')).toBeVisible();
+  await expect(page.getByTestId('deposit-actions')).toHaveCount(0);
 });
 
 test('billing: customer links reject bad tokens', async ({ request }) => {
@@ -386,6 +444,15 @@ async function findMailBySubject(
     await new Promise((r) => setTimeout(r, 250));
   }
   throw new Error(`No test-mode email "${subjectStart}" in ${OUTBOX}`);
+}
+
+/** Answers the two questions an invoice needs before it can be sent. */
+async function answerPayment(page: Page, ...methods: string[]) {
+  const panel = page.getByTestId('invoice-payment');
+  for (const m of methods) await panel.getByLabel(m, { exact: true }).check();
+  await panel.getByLabel(/^No, the full amount/).check();
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page).toHaveURL(/ok=Saved/);
 }
 
 async function fillOneLine(
@@ -523,12 +590,14 @@ test('billing: invoice staff sees own work only, asks for access, approver appro
   await expect(sp.getByTestId('request-status').first()).toHaveText('used');
 
   // Staff: send own invoice, record a Zelle payment; no refund control.
-  await sp.goto(`/media/billing/invoices/${staffInvoiceId}?view=paper`);
+  await sp.goto(`/media/billing/invoices/${staffInvoiceId}`);
+  await answerPayment(sp, 'Zelle');
   await sp.getByTestId('send-invoice').click();
   await expect(sp.getByTestId('status').first()).toHaveText('sent');
   await expect(sp.locator('#pay-method option')).toHaveText([
     'Check',
     'Zelle',
+    'Bank wire',
     'Cash',
   ]);
   await sp.locator('#pay-method').selectOption('zelle');
@@ -951,4 +1020,111 @@ test('billing: new supply and supplier inside the form, box or per unit, copy, a
   await expect(op.locator('body')).not.toContainText('Box job');
   await other.close();
   await staff.close();
+});
+
+test('billing: an invoice asks how it is paid and whether a deposit is due', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const stamp = Date.now();
+  const email = `wire.${stamp}@example.test`;
+  await login(page);
+  const customerId = await addCustomer(page, `Wire Customer ${stamp}`, email);
+  await page.goto(`/media/billing/invoices/new?customer=${customerId}`);
+  const editor = page.getByTestId('invoice-editor');
+  const panel = page.getByTestId('invoice-payment');
+  const invoiceId = await fillOneLine(page, 'invoice', '500');
+  await editor.locator('#tax').fill('0');
+
+  // A draft saves without answers, but cannot be sent.
+  await expect(page.getByTestId('payment-needed')).toBeVisible();
+  await page.getByTestId('send-invoice').click();
+  await expect(page.getByRole('alert').first()).toContainText(
+    /choose how the customer can pay/i,
+  );
+  await expect(page.getByTestId('status').first()).toHaveText('draft');
+
+  // The 3% surcharge follows the card choice.
+  await editor.locator('#tax').fill('0');
+  await expect(editor.locator('#surcharge')).toHaveValue('3');
+  await panel.getByLabel('Bank wire').check();
+  await expect(editor.locator('#surcharge')).toHaveValue('0');
+  await panel.getByLabel('Credit card').check();
+  await expect(editor.locator('#surcharge')).toHaveValue('3');
+  await panel.getByLabel('Credit card').uncheck();
+  await expect(editor.locator('#surcharge')).toHaveValue('0');
+
+  // Deposit: 50% by a date before the invoice is due.
+  await panel.getByLabel(/^Yes, ask for a deposit/).check();
+  await expect(page.getByTestId('payment-needed')).toHaveCount(0);
+  await panel.getByLabel('Deposit due by').fill('2099-01-01');
+  await editor.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByTestId('editor-error')).toContainText(
+    'cannot be due after',
+  );
+  await panel
+    .getByLabel('Deposit due by')
+    .fill(await editor.locator('#date').inputValue());
+  await panel.locator('#inv-deposit').selectOption('50');
+  await expect(page.getByTestId('invoice-deposit')).toHaveText('$500.00');
+  await expect(page.getByTestId('invoice-rest')).toHaveText('$500.00');
+  await shot(page, 'pay-1-editor');
+  await editor.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page).toHaveURL(/ok=Saved/);
+  await page.getByTestId('send-invoice').click();
+  await expect(page.getByTestId('status').first()).toHaveText('sent');
+  await expect(page.getByTestId('paper-deposit-due')).toContainText('$500.00');
+
+  // Customer: deposit and wire instructions, no card button or card link.
+  const mail = await findMail(email, 'Invoice INV-');
+  expect(mail.text).toContain('Bank wire: call');
+  expect(mail.text).not.toContain('by card');
+  const staffUrl = page.url();
+  const view = linkAfter(mail.text, 'View invoice:');
+  await page.goto(view);
+  await expect(page.getByTestId('how-to-pay')).toContainText('Bank wire: call');
+  await expect(page.getByTestId('customer-actions')).toHaveCount(0);
+  await shot(page, 'pay-2-customer-wire');
+  await page.goto(view.replace('/c/invoice/', '/c/pay/invoice/'));
+  await expect(page.getByRole('alert').first()).toContainText(
+    /does not take card payments/i,
+  );
+
+  // The wire arrives: the deposit is suggested, and the balance is left.
+  await page.goto(staffUrl);
+  await expect(page.locator('#pay-method')).toHaveValue('wire');
+  await expect(page.locator('#pay-amount')).toHaveValue('500.00');
+  await page.getByRole('button', { name: /Record payment/ }).click();
+  await expect(page.getByTestId('payments-table')).toContainText('Bank wire');
+  await expect(page.getByTestId('paper-deposit-due')).toHaveCount(0);
+  await expect(page.getByTestId('paper-balance')).toHaveText('$500.00');
+
+  // Copy it: same ways to pay, deposit asked again. This one takes a card.
+  await page.goto(`/media/billing/invoices/new?from=invoice:${invoiceId}`);
+  await expect(panel.getByLabel('Bank wire')).toBeChecked();
+  await expect(panel.getByLabel(/^Yes, ask for a deposit/)).not.toBeChecked();
+  await panel.getByLabel('Credit card').check();
+  await panel.getByLabel(/^Yes, ask for a deposit/).check();
+  await panel.locator('#inv-deposit').selectOption('fixed');
+  await panel.getByLabel('Deposit amount').fill('200');
+  await editor.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page).toHaveURL(/invoices\/[0-9a-f-]{36}/);
+  await page.getByTestId('send-invoice').click();
+  await expect(page.getByTestId('status').first()).toHaveText('sent');
+  const cardView = await page.getByTestId('invoice-public-url').inputValue();
+  await page.goto(new URL(cardView).pathname);
+  await shot(page, 'pay-3-customer-card');
+  const depositLink = await page
+    .getByTestId('pay-invoice-deposit')
+    .getAttribute('href');
+  await page.getByTestId('pay-invoice-deposit').click();
+  await expect(page.getByTestId('fake-total')).toHaveText('$200.00');
+  await page.getByTestId('fake-pay').click();
+  await expect(page.getByTestId('customer-paid')).toBeVisible();
+  await expect(page.getByTestId('paper-balance')).toHaveText('$830.00');
+  // The emailed deposit link cannot charge the deposit twice.
+  await page.goto(depositLink!);
+  await expect(page.getByRole('alert').first()).toContainText(
+    'already been received',
+  );
 });

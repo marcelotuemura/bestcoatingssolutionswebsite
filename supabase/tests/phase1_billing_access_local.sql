@@ -59,7 +59,8 @@ begin
     'customer_id', cust_a.id, 'title', 'A estimate', 'items', items, 'surcharge_percent', 0));
   est_a := public.billing_mark_estimate_sent(est_a.id);
   inv_a := public.billing_save_invoice(jsonb_build_object(
-    'customer_id', cust_a.id, 'title', 'A direct invoice', 'items', items, 'surcharge_percent', 0));
+    'customer_id', cust_a.id, 'title', 'A direct invoice', 'items', items, 'surcharge_percent', 0,
+    'payment_methods', jsonb_build_array('card', 'zelle'), 'deposit_requested', false));
   inv_a := public.billing_mark_invoice_sent(inv_a.id);
   reset role;
   if inv_a.estimate_id is not null or inv_a.tax_rate <> 0 or inv_a.total <> 278.20 then
@@ -76,7 +77,8 @@ begin
     'customer_id', cust_b.id, 'title', 'B estimate', 'items', items));
   est_b := public.billing_mark_estimate_sent(est_b.id);
   inv_b := public.billing_save_invoice(jsonb_build_object(
-    'customer_id', cust_b.id, 'title', 'B invoice', 'items', items));
+    'customer_id', cust_b.id, 'title', 'B invoice', 'items', items,
+    'payment_methods', jsonb_build_array('card', 'zelle'), 'deposit_requested', false));
   inv_b := public.billing_mark_invoice_sent(inv_b.id);
   reset role;
 
