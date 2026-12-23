@@ -109,6 +109,7 @@ describe('email templates', () => {
         surcharge_percent: 3,
         surcharge_amount: 9.21,
         deposit_amount: 158.11,
+        deposit_paid: 0,
         valid_until: '2027-01-17',
       } as Estimate,
       viewUrl: 'https://x.test/c/estimate/t',

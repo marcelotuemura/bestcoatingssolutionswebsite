@@ -287,7 +287,7 @@ begin
   set local role authenticated;
   perform public.billing_record_payment(jsonb_build_object(
     'estimate_id', est_a.id, 'amount', 80, 'method', 'zelle'));
-  conv := public.billing_convert_estimate_to_invoice(est_a.id);
+  conv := public.billing_convert_estimate_to_invoice(est_a.id, 'Customer');
   conv2 := public.billing_convert_estimate_to_invoice(est_a.id);
   reset role;
   if conv.id <> conv2.id then raise exception 'FAIL: estimate converted twice'; end if;

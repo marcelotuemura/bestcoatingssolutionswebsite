@@ -16,6 +16,7 @@ import {
   type AccessOperation,
 } from '@/lib/billing/access-requests';
 import { normalizeRow, normalizeRows } from '@/lib/billing/db';
+import { readSupplyForm } from '@/lib/billing/supply-form';
 import type { Craft, Customer } from '@/lib/billing/types';
 
 /*
@@ -178,6 +179,11 @@ export type DocumentDraftInput = {
     id?: string;
     supply_id?: string;
     markup_percent?: string;
+    /** Boxed supplies: units in the box, and whether to charge per unit. */
+    units_per_box?: string;
+    per_unit?: boolean;
+    /** Line of the older document this one was copied from. */
+    copied_from?: string;
   }[];
 };
 
@@ -523,8 +529,8 @@ export async function decideAccessRequestAction(form: FormData) {
 export async function convertEstimateToInvoiceAction(form: FormData) {
   const id = str(form, 'id');
   const r = await rpc<{ id: string; number: string }>(
-    'select * from public.billing_convert_estimate_to_invoice($1)',
-    [id],
+    'select * from public.billing_convert_estimate_to_invoice($1, $2)',
+    [id, str(form, 'accepted_name').trim() || null],
   );
   revalidatePath('/media/billing', 'layout');
   if (!r.ok) back(`/media/billing/estimates/${id}`, { error: r.error });
@@ -541,6 +547,7 @@ export type SupplyOption = {
   description: string;
   unit: string;
   sell_price: number;
+  units_per_box: number | null;
 };
 
 /** Sell price only; cost and markup come from supplyCostAction. */
@@ -562,7 +569,12 @@ export async function searchSuppliesAction(
   }
 }
 
-export type SupplyCost = { unit_cost: number; markup_percent: number };
+export type SupplyCost = {
+  unit_cost: number;
+  markup_percent: number;
+  unit: string;
+  units_per_box: number | null;
+};
 
 /** Cost and effective markup of one supply, for anyone who may edit billing. */
 export async function supplyCostAction(id: string): Promise<SupplyCost | null> {
@@ -579,6 +591,8 @@ export async function supplyCostAction(id: string): Promise<SupplyCost | null> {
         ? {
             unit_cost: Number(r.unit_cost),
             markup_percent: Number(r.markup_percent),
+            unit: r.unit as string,
+            units_per_box: r.units_per_box as number | null,
           }
         : null;
     });
@@ -587,17 +601,75 @@ export async function supplyCostAction(id: string): Promise<SupplyCost | null> {
   }
 }
 
+/** Active supplier names, for the "add supply" form. */
+export async function listSuppliersAction(): Promise<
+  { id: string; name: string }[]
+> {
+  const s = await actorOrError();
+  if ('error' in s) return [];
+  try {
+    return await withBillingActor(s.actor, async (client) => {
+      const res = await client.query(
+        'select id, name from public.billing_list_suppliers()',
+      );
+      return res.rows as { id: string; name: string }[];
+    });
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * New supply typed into the document form, with its supplier if that is new
+ * too. One transaction: either both are saved or neither.
+ */
+export async function createSupplyInlineAction(
+  form: FormData,
+): Promise<{ ok: true; supply: SupplyOption } | { ok: false; error: string }> {
+  const s = await actorOrError();
+  if ('error' in s) return { ok: false, error: s.error ?? 'Not signed in.' };
+  const read = readSupplyForm((name) => str(form, name), { isNew: true });
+  if (!read.ok) return read;
+  const { payload } = read;
+  const newSupplier = str(form, 'new_supplier').trim();
+  if (payload.supplier_id === 'new' && !newSupplier) {
+    return { ok: false, error: 'Enter the supplier name.' };
+  }
+  try {
+    const supply = await withBillingActor(s.actor, async (client) => {
+      if (payload.supplier_id === 'new') {
+        const res = await client.query(
+          'select id from public.billing_save_supplier($1)',
+          [JSON.stringify({ name: newSupplier })],
+        );
+        payload.supplier_id = res.rows[0].id as string;
+      }
+      const res = await client.query(
+        'select id, sku, description, unit, units_per_box from public.billing_save_supply($1)',
+        [JSON.stringify(payload)],
+      );
+      return { ...res.rows[0], sell_price: 0 } as SupplyOption;
+    });
+    // Not revalidated: that would refresh the form being filled in.
+    return { ok: true, supply };
+  } catch (error) {
+    return { ok: false, error: billingErrorMessage(error) };
+  }
+}
+
 export async function saveSupplyAction(form: FormData) {
+  const id = str(form, 'id');
+  const read = readSupplyForm((name) => str(form, name), { isNew: !id });
+  if (!read.ok) {
+    back('/media/billing/supplies', {
+      ...(id ? { edit: id } : {}),
+      error: read.error,
+    });
+  }
   const payload: Record<string, string | boolean> = {
-    sku: str(form, 'sku').trim(),
-    description: str(form, 'description').trim(),
-    supplier_id: str(form, 'supplier_id'),
-    unit_cost: str(form, 'unit_cost').trim(),
-    unit: str(form, 'unit').trim(),
-    default_markup_percent: str(form, 'default_markup_percent').trim(),
+    ...read.payload,
     active: form.get('active') === 'on',
   };
-  const id = str(form, 'id');
   if (id) payload.id = id;
   const r = await rpc('select * from public.billing_save_supply($1)', [
     JSON.stringify(payload),
